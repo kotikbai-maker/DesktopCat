@@ -5,9 +5,10 @@
 
 ## Что лежит в релизе
 
-- `DesktopCat.exe` — собранное приложение (Windows x64, один файл).
+- `DesktopCat.exe` — собранное приложение для Windows (x64, один файл).
 - `DesktopCat-vX.Y.Z-win64.zip` — архив: `DesktopCat.exe`, `README.md`, `LICENSE`.
-- `SHA256SUMS.txt` — контрольные суммы SHA-256 для exe и zip.
+- `DesktopCat-vX.Y.Z.apk` — приложение для планшетов и телефонов Android (подписанный APK).
+- `SHA256SUMS.txt` — контрольные суммы SHA-256 для exe, zip и APK.
 - Исходники GitHub добавляет автоматически (`Source code (zip)` / `tar.gz`).
 
 ## Подготовка версии
@@ -15,18 +16,30 @@
 1. Обновите номер версии:
    - `main.py` → `APP_VERSION = "X.Y.Z"`;
    - `version_info.txt` → `filevers`, `prodvers`, `FileVersion`, `ProductVersion`;
+   - `android/AndroidManifest.xml` → `android:versionName="X.Y.Z"`, `android:versionCode`
+     (схема `1XXYY`: 1.2.0 → `10200`, 1.3.0 → `10300`);
    - `CHANGELOG.md` → добавьте раздел `## [X.Y.Z] — YYYY-MM-DD`.
 2. Проверьте, что ассеты актуальны (`assets/`), при необходимости:
    ```bat
    python make_assets.py
    ```
+   После пересоздания звуков скопируйте `assets\purr.wav`, `mrrp.wav`, `meow1-3.wav`
+   в `android\res\raw\` — в Android-версии те же звуки.
 3. Соберите и проверьте exe локально:
    ```bat
    build.bat
    DesktopCat.exe
    ```
    Проверьте глажку, прыжок, переноску с сальто, звук, смену раскраски и перезапуск.
-4. Закоммитьте изменения:
+4. Соберите APK (нужны JDK 17+ и Android SDK):
+   ```bat
+   build_apk.bat
+   ```
+   Готовый файл — `release\DesktopCat-vX.Y.Z.apk`. Проверьте его на планшете или
+   эмуляторе: установку, глажку, тап-прыжок, переноску, сальто, настройки и поворот экрана.
+   Ключ подписи (`%USERPROFILE%\.android\desktopcat.keystore`) не теряйте: обновления APK
+   должны быть подписаны тем же ключом.
+5. Закоммитьте изменения:
    ```bat
    git add .
    git commit -m "Release vX.Y.Z"
@@ -40,19 +53,22 @@
 ```powershell
 # 1. Сборка
 build.bat
+build_apk.bat
 
 # 2. Подготовка файлов релиза
 New-Item -ItemType Directory -Force release | Out-Null
-Copy-Item dist\DesktopCat.exe release\DesktopCat.exe -Force
+Copy-Item DesktopCat.exe release\DesktopCat.exe -Force
 Copy-Item README.md, LICENSE release\ -Force
 Compress-Archive -Path release\DesktopCat.exe, release\README.md, release\LICENSE `
-    -DestinationPath release\DesktopCat-v1.1.0-win64.zip -Force
+    -DestinationPath release\DesktopCat-v1.2.0-win64.zip -Force
 
 $exeHash = (Get-FileHash release\DesktopCat.exe -Algorithm SHA256).Hash.ToLower()
-$zipHash = (Get-FileHash release\DesktopCat-v1.1.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+$zipHash = (Get-FileHash release\DesktopCat-v1.2.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+$apkHash = (Get-FileHash release\DesktopCat-v1.2.0.apk -Algorithm SHA256).Hash.ToLower()
 @(
     "DesktopCat.exe  $exeHash",
-    "DesktopCat-v1.1.0-win64.zip  $zipHash"
+    "DesktopCat-v1.2.0-win64.zip  $zipHash",
+    "DesktopCat-v1.2.0.apk  $apkHash"
 ) | Set-Content release\SHA256SUMS.txt -Encoding ascii
 
 # 3. Проверка авторизации (один раз)
@@ -61,35 +77,43 @@ gh auth status
 gh auth login
 
 # 4. Тег и релиз
-git tag v1.1.0
-git push origin v1.1.0
-gh release create v1.1.0 `
+git tag v1.2.0
+git push origin v1.2.0
+gh release create v1.2.0 `
     release\DesktopCat.exe `
-    release\DesktopCat-v1.1.0-win64.zip `
+    release\DesktopCat-v1.2.0-win64.zip `
+    release\DesktopCat-v1.2.0.apk `
     release\SHA256SUMS.txt `
-    --title "DesktopCat v1.1.0" `
+    --title "DesktopCat v1.2.0" `
     --notes-file release\RELEASE_NOTES.md
 ```
 
-Загрузка `DesktopCat.exe` (~37 МБ) и ZIP на GitHub может занять несколько минут — это
-нормально, `gh release create` не завершится, пока все файлы не загрузятся. Пока идёт
+Загрузка `DesktopCat.exe` (~37 МБ) и других файлов на GitHub может занять несколько минут —
+это нормально, `gh release create` не завершится, пока все файлы не загрузятся. Пока идёт
 загрузка, релиз виден как черновик; после завершения он публикуется автоматически.
 
 Пример `release/RELEASE_NOTES.md`:
 
 ```markdown
-## DesktopCat v1.1.0 — переноска, сальто и мягкие звуки
+## DesktopCat v1.2.0 — версия для планшетов и ещё более мягкие звуки
 
-### Что умеет
-- Глажка, прыжок от клика, 6 раскрасок и отключение звука.
-- Переноска: потяните котика вверх — испуганная мордочка, свешенные лапки и хвост.
-- Отпустите повыше — сальто и возвращение вниз; резкий рывок мышью — котик выскальзывает.
-- Мягкие звуки: приглушённое мурчание, мягкие «мяу» и «мррр» при взятии на руки.
+### Что нового
+- **Приложение для планшетов (Android):** `DesktopCat-v1.2.0.apk` — тот же котик на весь
+  экран, управление одним пальцем: глажка, тап-прыжок, переноска, сальто, резкий свайп.
+  Настройки (6 раскрасок и звук) — по кнопке-шестерёнке в правом верхнем углу.
+- **Звуки стали ещё мягче:** мурчание ниже и тише, «мяу» мягче и глуше, короткое «мррр»
+  при взятии на руки. В Android-версии те же звуки.
+- Глажка, прыжок, переноска с сальто, 6 раскрасок, отключение звука — как раньше.
 
-### Установка
-1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.1.0-win64.zip`).
+### Установка на Windows
+1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.2.0-win64.zip`).
 2. Запустите файл — установка и Python не нужны.
 3. При предупреждении SmartScreen: «Подробнее» → «Выполнить в любом случае».
+
+### Установка на планшет (Android 7.0+)
+1. Скачайте `DesktopCat-v1.2.0.apk` на планшет и откройте файл.
+2. Разрешите установку из этого источника, если Android спросит.
+3. Нажмите «Установить» и запустите DesktopCat.
 
 ### Контрольные суммы
 Файл `SHA256SUMS.txt` прикреплён к релизу.
@@ -100,6 +124,8 @@ gh release create v1.1.0 `
 В `docs/release-workflow.example.yml` лежит готовый workflow: он запускается при пуше
 тега вида `v*`, ставит Python 3.11 и зависимости, пересоздаёт ассеты, собирает exe,
 готовит ZIP и `SHA256SUMS.txt`, а затем публикует релиз через `softprops/action-gh-release`.
+Сборка APK в workflow не входит — APK собирается локально (`build_apk.bat`) и
+загружается в релиз вручную (`gh release upload`).
 
 Чтобы включить его:
 
@@ -132,26 +158,27 @@ git push origin vX.Y.Z
 Создать черновик:
 
 ```bat
-gh release create v1.1.0 --draft --title "DesktopCat v1.1.0" --notes-file release\RELEASE_NOTES.md
+gh release create v1.2.0 --draft --title "DesktopCat v1.2.0" --notes-file release\RELEASE_NOTES.md
 ```
 
 Добавить файлы в существующий релиз:
 
 ```bat
-gh release upload v1.1.0 release\DesktopCat.exe release\DesktopCat-v1.1.0-win64.zip release\SHA256SUMS.txt --clobber
+gh release upload v1.2.0 release\DesktopCat.exe release\DesktopCat-v1.2.0-win64.zip release\DesktopCat-v1.2.0.apk release\SHA256SUMS.txt --clobber
 ```
 
 Опубликовать черновик:
 
 ```bat
-gh release edit v1.1.0 --draft=false
+gh release edit v1.2.0 --draft=false
 ```
 
 ## Чек-лист перед публикацией
 
-- [ ] Версия обновлена в `main.py`, `version_info.txt`, `CHANGELOG.md`.
-- [ ] `build.bat` отработал без ошибок.
-- [ ] `DesktopCat.exe` запущен и проверен вручную.
+- [ ] Версия обновлена в `main.py`, `version_info.txt`, `android/AndroidManifest.xml`, `CHANGELOG.md`.
+- [ ] `build.bat` отработал без ошибок; `DesktopCat.exe` запущен и проверен вручную.
+- [ ] `build_apk.bat` отработал без ошибок; APK проверен на планшете или эмуляторе.
+- [ ] Звуки в `android/res/raw/` совпадают с `assets/*.wav`.
 - [ ] Тег `vX.Y.Z` указывает на нужный коммит.
-- [ ] В релизе есть `DesktopCat.exe`, ZIP и `SHA256SUMS.txt`.
+- [ ] В релизе есть `DesktopCat.exe`, ZIP, APK и `SHA256SUMS.txt`.
 - [ ] README и скриншоты актуальны.

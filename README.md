@@ -8,12 +8,16 @@
   <a href="https://github.com/kotikbai-maker/DesktopCat/releases/latest"><img src="https://img.shields.io/github/v/release/kotikbai-maker/DesktopCat?display_name=tag&sort=semver" alt="Последний релиз"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Лицензия MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%7C11-0078D4" alt="Windows 10/11">
+  <img src="https://img.shields.io/badge/platform-Android%207%2B%20(планшеты)-3DDC84" alt="Android 7+ (планшеты)">
 </p>
 
 Милый котик, который живёт поверх всех окон на рабочем столе Windows. Его можно гладить —
 он мурчит, жмурится и пускает сердечки. А если стукнуть — испугается, мяукнет и отпрыгнет.
 Котика можно взять на руки: он испуганно свесит лапки, а если отпустить повыше — сделает
 сальто и вернётся вниз. Раскраску и звук можно менять в настройках.
+
+Есть и **версия для планшетов на Android** (`DesktopCat-v1.2.0.apk`): тот же котик на весь
+экран, которым управляют пальцем — подробности в разделе [Планшет (Android)](#планшет-android-котик-для-пальца).
 
 <p align="center">
   <img src="docs/preview-colors.png" alt="Все раскраски: спокойный, довольный и испуганный котик">
@@ -34,8 +38,10 @@
 - **Резкий рывок** — если во время переноски резко дёрнуть мышью, котик выскользнет
   и закрутится в сальто до самого низа.
 - **6 раскрасок** — рыжий, серый, чёрный, белый, сиамский, трёхцветный.
-- **Мягкие звуки** — приглушённое мурчание, три мягких варианта «мяу» и короткое
+- **Очень мягкие звуки** — тихое тёплое мурчание, три мягких варианта «мяу» и короткое
   «мррр» при взятии на руки; звук можно полностью отключить.
+- **Планшет (Android)** — отдельное приложение `DesktopCat-v1.2.0.apk` с управлением
+  пальцем: глажка, тап-прыжок, переноска, сальто и резкий свайп.
 - **Живая анимация** — дыхание, моргание, подёргивание ухом, виляние хвостом,
   зрачки следят за курсором (а на весу — испуганно бегают).
 - **Удобное управление** — правый клик по котику и иконка в системном трее.
@@ -50,8 +56,9 @@
    **[github.com/kotikbai-maker/DesktopCat/releases/latest](https://github.com/kotikbai-maker/DesktopCat/releases/latest)**
 2. Скачайте один из файлов:
    - **`DesktopCat.exe`** — просто запустить, ничего больше не нужно;
-   - или **`DesktopCat-v1.1.0-win64.zip`** — архив с `DesktopCat.exe`, `README.md` и `LICENSE`
-     (удобно, если хочется держать всё в одной папке).
+   - или **`DesktopCat-v1.2.0-win64.zip`** — архив с `DesktopCat.exe`, `README.md` и `LICENSE`
+     (удобно, если хочется держать всё в одной папке);
+   - для планшета скачайте **`DesktopCat-v1.2.0.apk`** — см. [Планшет (Android)](#планшет-android-котик-для-пальца).
 3. Запустите `DesktopCat.exe` двойным кликом.
 4. Котик появится в правом нижнем углу экрана, рядом с часами — иконка в трее.
 5. Готово! Настройки и позиция сохранятся автоматически.
@@ -89,6 +96,94 @@ Get-Content .\SHA256SUMS.txt
 4. Нажмите **Далее**, задайте имя (например, `Котик`) и нажмите **Готово**.
 
 Ярлык в папке автозагрузки будет запускать котика при каждом входе в систему.
+
+## Планшет (Android): котик для пальца
+
+<p align="center">
+  <img src="docs/drag-preview.png" width="620" alt="Котик на руках с испуганной мордочкой и свешенными лапками">
+</p>
+
+Тот же котик, но для планшета (подойдёт и телефон): приложение работает на весь экран,
+котик живёт внизу, а всё управление — пальцем. Раскраска и звук настраиваются кнопкой
+с шестерёнкой в правом верхнем углу.
+
+### Установка APK на планшет
+
+> Требуется Android 7.0 или новее (портрет и альбомная ориентация). Права root не нужны.
+
+1. На планшете откройте страницу релизов
+   **[github.com/kotikbai-maker/DesktopCat/releases/latest](https://github.com/kotikbai-maker/DesktopCat/releases/latest)**
+   и скачайте **`DesktopCat-v1.2.0.apk`**.
+2. Откройте скачанный файл (уведомление о загрузке или «Файлы» → «Загрузки»).
+3. Если Android спросит «Установка неизвестных приложений» / «Разрешить установку из
+   этого источника» — включите разрешение для браузера или файлового менеджера и
+   вернитесь к установке (это стандартное подтверждение для APK не из Play Market).
+4. Нажмите **«Установить»**. Если Play Protect предупреждает о неизвестном приложении —
+   «Всё равно установить» / «Установить без проверки».
+5. Запустите **DesktopCat** с рабочего стола или из списка приложений.
+6. Котик появится внизу экрана. При первом запуске на пару секунд показывается подсказка
+   по управлению.
+
+Контрольная сумма APK лежит в `SHA256SUMS.txt` в том же релизе.
+
+### Управление пальцем
+
+| Действие | Что происходит |
+|---|---|
+| Провести пальцем по котику, не отпуская | Глажка: котик жмурится, румянится, летят сердечки, звучит мурчание |
+| Короткий тап по котику | Котик пугается, мяукает и отпрыгивает в сторону от места тапа |
+| Прижать палец к котику и потянуть вверх (или увести палец с котика) | Взять на руки: испуганная мордочка, бегающие зрачки, лапки и хвост свешиваются и болтаются; раздаётся мягкое «мррр» |
+| Держать палец и водить по экрану | Котик висит на руках и следует за пальцем |
+| Отпустить палец высоко над нижним краем | Сальто (360°), мяуканье и падение вниз с облачком пыли |
+| Отпустить внизу / перенести вдоль нижнего края | Котик остаётся на новом месте |
+| Резко свайпнуть пальцем во время переноски | Котик выскальзывает, кувыркается и падает вниз |
+| Тап по шестерёнке в правом верхнем углу | Настройки: 6 раскрасок и переключатель звука |
+
+- Экран не гаснет, пока открыт котик; системные панели скрыты (проведите от края, чтобы
+  временно показать их).
+- Кнопка «Назад» не закрывает котика, а сворачивает приложение на домашний экран.
+- Выбранная раскраска и звук сохраняются в настройках приложения.
+- Звуки те же мягкие: мурчание, три «мяу» и «мррр»; громкость регулируется кнопками
+  громкости планшета.
+
+### Сборка APK из исходников
+
+Исходники Android-версии лежат в `android/`. Gradle не нужен — только **JDK 17+** и
+**Android SDK** (platform `android-34`, любые build-tools с `aapt2`):
+
+```bat
+build_apk.bat
+```
+
+Скрипт `android/build_apk.ps1` собирает всё по шагам: `aapt2 compile` → `aapt2 link` →
+`javac` (Java 8) → `d8` → упаковка `classes.dex` → `zipalign` → подпись `apksigner`.
+Готовый файл появится в `release\DesktopCat-v1.2.0.apk`.
+
+- SDK ищется в `ANDROID_HOME`, `ANDROID_SDK_ROOT` или `%LOCALAPPDATA%\Android\Sdk`.
+- Сборка идёт во временном ASCII-каталоге `%LOCALAPPDATA%\DesktopCatAndroid` (aapt2 не
+  любит кириллицу в путях), ключ подписи создаётся один раз в
+  `%USERPROFILE%\.android\desktopcat.keystore`. Сохраните этот файл: чтобы обновление
+  APK ставилось поверх старого, следующие версии нужно подписывать тем же ключом.
+- Версию и код версии можно задать аргументами: `android\build_apk.ps1 -Version 1.2.0 -VersionCode 10200`.
+- Звуки для Android лежат в `android/res/raw/` и совпадают с `assets/*.wav`; после
+  `python make_assets.py` скопируйте обновлённые WAV туда же.
+
+### Структура Android-версии
+
+```
+android/
+├── AndroidManifest.xml                       — манифест (minSdk 24, targetSdk 34)
+├── res/raw/                                  — purr.wav, mrrp.wav, meow1-3.wav
+├── res/drawable/ic_launcher.png              — иконка
+├── res/values/strings.xml                    — название приложения
+├── java/com/kotikbai/desktopcat/
+│   ├── MainActivity.java                     — полноэкранная Activity
+│   ├── CatView.java                          — сцена, касания, анимация, настройки
+│   ├── CatRenderer.java                      — отрисовка котика на Canvas (порт cat_render.py)
+│   ├── Palettes.java                         — 6 раскрасок
+│   └── SoundBank.java                        — SoundPool: мурчание, мяу, мррр
+└── build_apk.ps1                             — сборка APK без Gradle
+```
 
 ## Управление
 
@@ -227,6 +322,8 @@ DesktopCat/
 ├── make_assets.py       — генератор WAV-звуков и icon.ico
 ├── version_info.txt     — версия и метаданные Windows для exe
 ├── build.bat            — сборка exe через PyInstaller
+├── build_apk.bat        — сборка APK для планшетов (вызывает android/build_apk.ps1)
+├── android/             — исходники Android-версии (Java, Canvas, без Gradle)
 ├── requirements.txt     — зависимости для запуска
 ├── requirements-dev.txt — зависимости для сборки и генерации ассетов
 ├── assets/              — иконка и звуки (purr.wav, mrrp.wav, meow1-3.wav, icon.ico)
@@ -242,23 +339,24 @@ DesktopCat/
 
 В каждом релизе:
 
-- `DesktopCat.exe` — готовое приложение одним файлом;
-- `DesktopCat-vX.Y.Z-win64.zip` — архив с exe, README и лицензией;
-- `SHA256SUMS.txt` — контрольные суммы SHA-256 для exe и архива;
+- `DesktopCat.exe` — готовое приложение для Windows одним файлом;
+- `DesktopCat-vX.Y.Z-win64.zip` — архив для Windows с exe, README и лицензией;
+- `DesktopCat-vX.Y.Z.apk` — приложение для планшетов и телефонов Android;
+- `SHA256SUMS.txt` — контрольные суммы SHA-256 для exe, архива и APK;
 - автоматические исходники GitHub (`Source code (zip)` / `tar.gz`).
 
-Текущая версия — **v1.1.0** (см. [CHANGELOG.md](CHANGELOG.md)).
+Текущая версия — **v1.2.0** (см. [CHANGELOG.md](CHANGELOG.md)).
 
 ### Как выпустить новый релиз
 
 1. Обновите версию в `main.py` (`APP_VERSION`), `version_info.txt` и `CHANGELOG.md`.
-2. Соберите exe: `build.bat`.
+2. Соберите exe: `build.bat`, затем APK: `build_apk.bat` (номер версии — в `AndroidManifest.xml`).
 3. Соберите архив и контрольные суммы (команды в [docs/RELEASING.md](docs/RELEASING.md)).
 4. Закоммитьте изменения, поставьте тег и опубликуйте релиз через GitHub CLI:
    ```bat
-   git tag v1.2.0
+   git tag v1.3.0
    git push origin main --tags
-   gh release create v1.2.0 release\DesktopCat.exe release\DesktopCat-v1.2.0-win64.zip release\SHA256SUMS.txt --title "DesktopCat v1.2.0" --notes-file release\RELEASE_NOTES.md
+   gh release create v1.3.0 release\DesktopCat.exe release\DesktopCat-v1.3.0-win64.zip release\DesktopCat-v1.3.0.apk release\SHA256SUMS.txt --title "DesktopCat v1.3.0" --notes-file release\RELEASE_NOTES.md
    ```
 
 В `docs/release-workflow.example.yml` лежит готовый шаблон GitHub Actions для автосборки
@@ -288,6 +386,11 @@ DesktopCat/
 переноски, он выскользнет и тоже закрутится в сальто. Чтобы просто перенести
 котика в другое место у нижнего края, ведите мышь плавно и отпустите внизу.
 
+**Как установить котика на планшет?**
+Скачайте `DesktopCat-v1.2.0.apk` со страницы релизов, откройте файл на планшете и
+разрешите установку из этого источника. Подробно — в разделе
+[Планшет (Android)](#планшет-android-котик-для-пальца).
+
 **Windows или антивирус ругаются на exe.**
 Это нормально для неподписанных PyInstaller-сборок. Проверьте SHA-256 по `SHA256SUMS.txt`
 или соберите exe самостоятельно из исходников.
@@ -313,8 +416,15 @@ editable settings.
 [latest release](https://github.com/kotikbai-maker/DesktopCat/releases/latest) and run it
 (Windows 10/11 x64, no Python required).
 
+**Android tablet app:** download `DesktopCat-v1.2.0.apk` from the same release and install
+it on Android 7.0+ (allow installation from unknown sources). Control with one finger:
+stroke the cat to pet it, tap to make it jump, press and pull upwards to pick it up
+(scared face, dangling paws), release high for a somersault back down, jerk the finger
+sharply to make it slip. Palette and sound are in the gear menu (top-right corner).
+
 **Run from source:** `pip install -r requirements.txt` then `python main.py` (Python 3.11+).
 **Build exe:** `pip install -r requirements-dev.txt` then `build.bat`.
+**Build APK:** `build_apk.bat` (needs JDK 17+ and Android SDK; sources in `android/`).
 
 ## Лицензия
 

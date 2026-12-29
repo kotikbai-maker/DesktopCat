@@ -9,3 +9,9 @@ venv/
 # Собранный exe попадает в GitHub Releases, а не в исходники
 DesktopCat.exe
 release/
+
+# Android
+android/build/
+android/keystore/
+*.idsig
+*.apk
