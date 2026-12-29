@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from beat import MusicListener
 from cat_render import WIDGET_H, WIDGET_W, draw_cat
 from cat_widget import MENU_STYLE, CatWidget
 from icons import make_face_pixmap
@@ -45,7 +46,7 @@ from palettes import DEFAULT_PALETTE, PALETTES
 from sound import SoundPlayer, assets_dir
 
 APP_NAME = "DesktopCat"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 
@@ -113,7 +114,7 @@ QPushButton#done:pressed {
 
 
 def load_config() -> dict:
-    cfg = {"palette": DEFAULT_PALETTE, "sound": True, "pos": None}
+    cfg = {"palette": DEFAULT_PALETTE, "sound": True, "dance": True, "pos": None}
     try:
         if CONFIG_FILE.exists():
             data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
@@ -121,6 +122,7 @@ def load_config() -> dict:
                 if data.get("palette") in PALETTES:
                     cfg["palette"] = data["palette"]
                 cfg["sound"] = bool(data.get("sound", True))
+                cfg["dance"] = bool(data.get("dance", True))
                 pos = data.get("pos")
                 if isinstance(pos, (list, tuple)) and len(pos) == 2:
                     cfg["pos"] = [int(pos[0]), int(pos[1])]
@@ -223,15 +225,16 @@ class CatPreview(QWidget):
 class SettingsDialog(QDialog):
     palette_selected = Signal(str)
     sound_toggled = Signal(bool)
+    dance_toggled = Signal(bool)
 
-    def __init__(self, palette_id: str, sound_enabled: bool, icon: QIcon) -> None:
+    def __init__(self, palette_id: str, sound_enabled: bool, dance_enabled: bool, icon: QIcon) -> None:
         super().__init__(None)
         self.setWindowTitle("Настройки котика")
         if not icon.isNull():
             self.setWindowIcon(icon)
         self.setModal(False)
-        self.setMinimumSize(620, 570)
-        self.resize(640, 590)
+        self.setMinimumSize(620, 620)
+        self.resize(640, 640)
         self.setStyleSheet(DIALOG_STYLE)
 
         root = QHBoxLayout(self)
@@ -278,9 +281,14 @@ class SettingsDialog(QDialog):
         self.sound_box.setChecked(bool(sound_enabled))
         right.addWidget(self.sound_box)
 
+        self.dance_box = QCheckBox("Танцевать под музыку на устройстве")
+        self.dance_box.setChecked(bool(dance_enabled))
+        right.addWidget(self.dance_box)
+
         hint = QLabel(
             "Зажмите котика и двигайте мышью — он замурчит. "
-            "Клик — испугается и отпрыгнет. Правый клик по коту открывает меню."
+            "Клик — испугается и отпрыгнет. Правый клик по коту открывает меню. "
+            "Когда на компьютере играет музыка, котик пританцовывает в такт."
         )
         hint.setObjectName("hint")
         hint.setWordWrap(True)
@@ -302,6 +310,7 @@ class SettingsDialog(QDialog):
         self._select_palette_item(palette_id)
         self.list.currentItemChanged.connect(self._on_item_changed)
         self.sound_box.toggled.connect(self.sound_toggled.emit)
+        self.dance_box.toggled.connect(self.dance_toggled.emit)
 
     def _select_palette_item(self, palette_id: str) -> None:
         blocker = QSignalBlocker(self.list)
@@ -329,6 +338,11 @@ class SettingsDialog(QDialog):
         self.sound_box.setChecked(bool(checked))
         del blocker
 
+    def set_dance_checked(self, checked: bool) -> None:
+        blocker = QSignalBlocker(self.dance_box)
+        self.dance_box.setChecked(bool(checked))
+        del blocker
+
 
 class Controller(QObject):
     def __init__(self, app: QApplication) -> None:
@@ -340,9 +354,14 @@ class Controller(QObject):
             self.app.setWindowIcon(self.icon)
 
         self.sound = SoundPlayer(bool(self.cfg.get("sound", True)))
+        self.listener = MusicListener()
+        self.dance_enabled = bool(self.cfg.get("dance", True))
         self.cat = CatWidget(self.cfg.get("palette", DEFAULT_PALETTE), self.sound)
+        self.cat.set_beat_state(self.listener.state)
+        self.cat.set_dance_enabled(self.dance_enabled)
         self.cat.settings_requested.connect(self.open_settings)
         self.cat.sound_set_requested.connect(self.set_sound)
+        self.cat.dance_set_requested.connect(self.set_dance)
         self.cat.reset_position_requested.connect(self.reset_position)
         self.cat.quit_requested.connect(self.quit)
         self.cat.position_settled.connect(self._save_position)
@@ -351,6 +370,8 @@ class Controller(QObject):
         self._place_cat()
 
         self._setup_tray()
+        if self.dance_enabled:
+            self.listener.start()
         self.cat.show()
         self.app.aboutToQuit.connect(self._on_about_to_quit)
 
@@ -403,6 +424,11 @@ class Controller(QObject):
         self.tray_sound_action.setChecked(self.sound.enabled)
         self.tray_sound_action.triggered.connect(self.set_sound)
 
+        self.tray_dance_action = menu.addAction("Танец под музыку")
+        self.tray_dance_action.setCheckable(True)
+        self.tray_dance_action.setChecked(self.dance_enabled)
+        self.tray_dance_action.triggered.connect(self.set_dance)
+
         menu.addSeparator()
         act_reset = menu.addAction("Вернуть кота на место")
         act_reset.triggered.connect(self.reset_position)
@@ -424,11 +450,15 @@ class Controller(QObject):
     # -------------------------------------------------------------- settings
     def open_settings(self) -> None:
         if self.settings_dialog is None:
-            self.settings_dialog = SettingsDialog(self.cat.palette_id, self.sound.enabled, self.icon)
+            self.settings_dialog = SettingsDialog(
+                self.cat.palette_id, self.sound.enabled, self.dance_enabled, self.icon
+            )
             self.settings_dialog.palette_selected.connect(self.set_palette)
             self.settings_dialog.sound_toggled.connect(self.set_sound)
+            self.settings_dialog.dance_toggled.connect(self.set_dance)
         self.settings_dialog.select_palette(self.cat.palette_id)
         self.settings_dialog.set_sound_checked(self.sound.enabled)
+        self.settings_dialog.set_dance_checked(self.dance_enabled)
         self.settings_dialog.show()
         self.settings_dialog.raise_()
         self.settings_dialog.activateWindow()
@@ -457,10 +487,28 @@ class Controller(QObject):
         if enabled and not was_enabled:
             self.sound.play_meow()
 
+    def set_dance(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        self.dance_enabled = enabled
+        self.cfg["dance"] = enabled
+        save_config(self.cfg)
+        self.cat.set_dance_enabled(enabled)
+        if enabled:
+            self.listener.start()
+        else:
+            self.listener.stop()
+
+        blocker = QSignalBlocker(self.tray_dance_action)
+        self.tray_dance_action.setChecked(enabled)
+        del blocker
+        if self.settings_dialog is not None:
+            self.settings_dialog.set_dance_checked(enabled)
+
     # ------------------------------------------------------------------ quit
     def quit(self) -> None:
         self._save_position()
         self.sound.stop_all()
+        self.listener.stop()
         try:
             self.tray.hide()
         except Exception:
@@ -473,6 +521,7 @@ class Controller(QObject):
     def _on_about_to_quit(self) -> None:
         self._save_position()
         self.sound.stop_all()
+        self.listener.stop()
 
 
 def main() -> int:

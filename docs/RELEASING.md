@@ -1,7 +1,7 @@
 # Как выпускать релизы DesktopCat
 
 В проекте используется [Semantic Versioning](https://semver.org/lang/ru/):
-`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.1.0`, `v1.2.0`.
+`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.1.0`, `v1.3.0`.
 
 ## Что лежит в релизе
 
@@ -60,15 +60,15 @@ New-Item -ItemType Directory -Force release | Out-Null
 Copy-Item DesktopCat.exe release\DesktopCat.exe -Force
 Copy-Item README.md, LICENSE release\ -Force
 Compress-Archive -Path release\DesktopCat.exe, release\README.md, release\LICENSE `
-    -DestinationPath release\DesktopCat-v1.2.0-win64.zip -Force
+    -DestinationPath release\DesktopCat-v1.3.0-win64.zip -Force
 
 $exeHash = (Get-FileHash release\DesktopCat.exe -Algorithm SHA256).Hash.ToLower()
-$zipHash = (Get-FileHash release\DesktopCat-v1.2.0-win64.zip -Algorithm SHA256).Hash.ToLower()
-$apkHash = (Get-FileHash release\DesktopCat-v1.2.0.apk -Algorithm SHA256).Hash.ToLower()
+$zipHash = (Get-FileHash release\DesktopCat-v1.3.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+$apkHash = (Get-FileHash release\DesktopCat-v1.3.0.apk -Algorithm SHA256).Hash.ToLower()
 @(
     "DesktopCat.exe  $exeHash",
-    "DesktopCat-v1.2.0-win64.zip  $zipHash",
-    "DesktopCat-v1.2.0.apk  $apkHash"
+    "DesktopCat-v1.3.0-win64.zip  $zipHash",
+    "DesktopCat-v1.3.0.apk  $apkHash"
 ) | Set-Content release\SHA256SUMS.txt -Encoding ascii
 
 # 3. Проверка авторизации (один раз)
@@ -77,14 +77,14 @@ gh auth status
 gh auth login
 
 # 4. Тег и релиз
-git tag v1.2.0
-git push origin v1.2.0
-gh release create v1.2.0 `
+git tag v1.3.0
+git push origin v1.3.0
+gh release create v1.3.0 `
     release\DesktopCat.exe `
-    release\DesktopCat-v1.2.0-win64.zip `
-    release\DesktopCat-v1.2.0.apk `
+    release\DesktopCat-v1.3.0-win64.zip `
+    release\DesktopCat-v1.3.0.apk `
     release\SHA256SUMS.txt `
-    --title "DesktopCat v1.2.0" `
+    --title "DesktopCat v1.3.0" `
     --notes-file release\RELEASE_NOTES.md
 ```
 
@@ -95,25 +95,30 @@ gh release create v1.2.0 `
 Пример `release/RELEASE_NOTES.md`:
 
 ```markdown
-## DesktopCat v1.2.0 — версия для планшетов и ещё более мягкие звуки
+## DesktopCat v1.3.0 — котик танцует под музыку
 
 ### Что нового
-- **Приложение для планшетов (Android):** `DesktopCat-v1.2.0.apk` — тот же котик на весь
-  экран, управление одним пальцем: глажка, тап-прыжок, переноска, сальто, резкий свайп.
-  Настройки (6 раскрасок и звук) — по кнопке-шестерёнке в правом верхнем углу.
-- **Звуки стали ещё мягче:** мурчание ниже и тише, «мяу» мягче и глуше, короткое «мррр»
-  при взятии на руки. В Android-версии те же звуки.
+- **Танец под музыку на Windows:** когда на компьютере играет музыка, котик
+  пританцовывает в такт — покачивается, подпрыгивает на удар, виляет хвостом,
+  жмурится, а вокруг взлетают нотки. Звук берётся из системного вывода (WASAPI
+  loopback), микрофон не нужен. Танец включается/выключается в настройках, в меню
+  в трее и в контекстном меню котика.
+- **Танец под музыку на планшете (Android 10+):** та же галочка в настройках. Android
+  один раз спросит разрешение на запись звука и захват; после подтверждения котик
+  танцует под музыку из любых приложений.
 - Глажка, прыжок, переноска с сальто, 6 раскрасок, отключение звука — как раньше.
 
 ### Установка на Windows
-1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.2.0-win64.zip`).
+1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.3.0-win64.zip`).
 2. Запустите файл — установка и Python не нужны.
 3. При предупреждении SmartScreen: «Подробнее» → «Выполнить в любом случае».
 
-### Установка на планшет (Android 7.0+)
-1. Скачайте `DesktopCat-v1.2.0.apk` на планшет и откройте файл.
+### Установка на планшет (Android 7.0+, танец — Android 10+)
+1. Скачайте `DesktopCat-v1.3.0.apk` на планшет и откройте файл.
 2. Разрешите установку из этого источника, если Android спросит.
 3. Нажмите «Установить» и запустите DesktopCat.
+4. Для танца под музыку: шестерёнка → «Танцевать под музыку на устройстве» → разрешите
+   запись звука → «Начать» в системном окне.
 
 ### Контрольные суммы
 Файл `SHA256SUMS.txt` прикреплён к релизу.
@@ -158,19 +163,19 @@ git push origin vX.Y.Z
 Создать черновик:
 
 ```bat
-gh release create v1.2.0 --draft --title "DesktopCat v1.2.0" --notes-file release\RELEASE_NOTES.md
+gh release create v1.3.0 --draft --title "DesktopCat v1.3.0" --notes-file release\RELEASE_NOTES.md
 ```
 
 Добавить файлы в существующий релиз:
 
 ```bat
-gh release upload v1.2.0 release\DesktopCat.exe release\DesktopCat-v1.2.0-win64.zip release\DesktopCat-v1.2.0.apk release\SHA256SUMS.txt --clobber
+gh release upload v1.3.0 release\DesktopCat.exe release\DesktopCat-v1.3.0-win64.zip release\DesktopCat-v1.3.0.apk release\SHA256SUMS.txt --clobber
 ```
 
 Опубликовать черновик:
 
 ```bat
-gh release edit v1.2.0 --draft=false
+gh release edit v1.3.0 --draft=false
 ```
 
 ## Чек-лист перед публикацией

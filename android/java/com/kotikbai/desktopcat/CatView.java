@@ -112,6 +112,22 @@ public final class CatView extends View {
     private final List<Puff> puffs = new ArrayList<>();
     private float heartAccum = 0f;
 
+    // Танец под музыку (состояние приходит из MusicService через BeatBus)
+    private static final class Note {
+        float x, y, vx, vy, size, phase, age, life;
+        int kind; // 1 — восьмая, 2 — две связанные
+        int color;
+    }
+    private final List<Note> notes = new ArrayList<>();
+    private boolean danceWanted = false;
+    private float dance = 0f;
+    private float dancePulse = 0f;
+    private float dancePhase = 0f;
+    private int seenBeatId = 0;
+    private float lastNoteAt = -10f;
+    private CheckBox danceBox = null;
+    private final Path notePath = new Path();
+
     // UI
     private float gearX, gearY, gearR;
     private boolean gearPressed = false;
@@ -129,9 +145,30 @@ public final class CatView extends View {
         this.density = ctx.getResources().getDisplayMetrics().density;
         this.pal = Palettes.byId(prefs.getString("palette", "ginger"));
         this.soundEnabled = prefs.getBoolean("sound", true);
+        this.danceWanted = prefs.getBoolean("dance", false);
         this.sound.setEnabled(soundEnabled);
         setFocusable(true);
         setKeepScreenOn(true);
+    }
+
+    /** Включён ли танец под музыку (по желанию пользователя). */
+    public void setDanceWanted(boolean wanted) {
+        danceWanted = wanted;
+        prefs.edit().putBoolean("dance", wanted).apply();
+        if (!wanted) {
+            dance = 0f;
+            dancePulse = 0f;
+            notes.clear();
+        }
+        CheckBox box = danceBox;
+        if (box != null && box.isChecked() != wanted) {
+            box.setChecked(wanted);
+        }
+        invalidate();
+    }
+
+    public boolean isDanceWanted() {
+        return danceWanted;
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -286,7 +323,42 @@ public final class CatView extends View {
         dangle += (targetDangle - dangle) * Math.min(1f, dt * 14f);
         if (!dragging && dangle < 0.01f) dangle = 0f;
 
-        float targetHappy = (petting || t < happyUntil) ? 1f : 0f;
+        // Танец под музыку: читаем снимок детектора бита
+        boolean busy = jumpActive || flipActive || dragging;
+        boolean musicActive = false;
+        double beatBpm = 0.0;
+        if (danceWanted) {
+            int bid = BeatBus.beatId;
+            double lastBeat = BeatBus.lastBeat;
+            double nowSec = System.nanoTime() / 1e9;
+            if (bid != seenBeatId && bid > 0) {
+                seenBeatId = bid;
+                if (nowSec - lastBeat < 0.6) {
+                    dancePulse = Math.max(dancePulse,
+                            0.55f + 0.45f * (float) Math.max(0.0, Math.min(1.0, BeatBus.strength)));
+                    if (t - lastNoteAt >= 0.22f && notes.size() < 10 && rnd.nextFloat() < 0.8f) {
+                        lastNoteAt = t;
+                        spawnNote();
+                    }
+                }
+            }
+            musicActive = (nowSec - lastBeat) < 1.15;
+            beatBpm = BeatBus.bpm;
+        }
+        float targetDance = (danceWanted && musicActive && !busy) ? 1f : 0f;
+        if (danceWanted) {
+            float rateD = targetDance > dance ? 5f : 2.2f;
+            dance += (targetDance - dance) * Math.min(1f, dt * rateD);
+            if (dance < 0.005f) dance = 0f;
+            dancePulse *= (float) Math.exp(-dt * 5.2f);
+            float hz = (beatBpm >= 55.0 && beatBpm <= 190.0) ? (float) (beatBpm / 60.0) : 1.9f;
+            dancePhase += dt * hz;
+        } else {
+            dance = 0f;
+            dancePulse = 0f;
+        }
+
+        float targetHappy = (petting || t < happyUntil || dance > 0.6f) ? 1f : 0f;
         float rate = targetHappy > happy ? 10f : 4.2f;
         happy += (targetHappy - happy) * Math.min(1f, dt * rate);
 
@@ -298,10 +370,13 @@ public final class CatView extends View {
             targetTail = -26f + (float) Math.sin(t * 22f) * 5f;
         } else if (dragging) {
             targetTail = (float) Math.sin(t * 3.4f) * 4f;
+        } else if (dance > 0.25f && !petting) {
+            targetTail = (float) Math.sin(dancePhase * Math.PI * 2.0) * 17f * dance
+                    + (float) Math.sin(t * 3f) * 4f;
         } else if (happy > 0.35f) {
             targetTail = (float) Math.sin(t * 9.5f) * 15f - 4f;
         } else {
-            targetTail = (float) Math.sin(t * 2.1f) *6f;
+            targetTail = (float) Math.sin(t * 2.1f) * 6f;
         }
         tailAngle += (targetTail - tailAngle) * Math.min(1f, dt * 12f);
 
@@ -327,6 +402,13 @@ public final class CatView extends View {
     }
 
     private void updateParticles(float dt) {
+        for (int i = notes.size() - 1; i >= 0; i--) {
+            Note n = notes.get(i);
+            n.age += dt;
+            n.x += (n.vx + (float) Math.sin(n.age * 3.2f + n.phase) * 9f) * dt;
+            n.y += n.vy * dt;
+            if (n.age >= n.life) notes.remove(i);
+        }
         for (int i = hearts.size() - 1; i >= 0; i--) {
             Heart h = hearts.get(i);
             h.age += dt;
@@ -345,6 +427,23 @@ public final class CatView extends View {
             f.r += 10f * dt;
             if (f.age >= f.life) puffs.remove(i);
         }
+    }
+
+    private void spawnNote() {
+        int side = rnd.nextBoolean() ? 1 : -1;
+        Note n = new Note();
+        n.x = 130f + side * (34f + rnd.nextFloat() * 28f);
+        n.y = 84f + rnd.nextFloat() * 44f;
+        n.vx = side * (4f + rnd.nextFloat() * 8f);
+        n.vy = -(24f + rnd.nextFloat() * 12f);
+        n.size = 17f + rnd.nextFloat() * 8f;
+        n.kind = rnd.nextFloat() < 0.4f ? 2 : 1;
+        n.phase = rnd.nextFloat() * (float) Math.PI * 2f;
+        n.age = 0f;
+        n.life = 1.1f + rnd.nextFloat() * 0.55f;
+        int[] cols = {0xFFFF6F91, 0xFFFF8FA8, 0xFFC084FC, 0xFFF472B6};
+        n.color = cols[rnd.nextInt(cols.length)];
+        notes.add(n);
     }
 
     private void spawnHeart(Float lx, Float ly) {
@@ -805,6 +904,21 @@ public final class CatView extends View {
             }
         }
 
+        // Танец под музыку: покачивание в такт + подскок на удар + сжатие/растяжение
+        float danceOffset = 0f;
+        if (dance > 0.01f && !busy) {
+            float d = dance;
+            float beat = Math.min(1.2f, dancePulse);
+            float swing = (float) Math.sin(dancePhase * Math.PI * 2.0);
+            tilt += swing * 7.5f * d;
+            danceOffset = (2f + 9.5f * beat) * d;
+            squashX *= 1f + 0.045f * beat * d;
+            squashY *= 1f - 0.06f * beat * d;
+            headBob = headBob * (1f - 0.5f * d)
+                    + (float) Math.sin(dancePhase * Math.PI * 4.0 + 0.7) * 3.4f * d
+                    + beat * 2.2f * d;
+        }
+
         float pupilDx, pupilDy;
         if (dragging || dangle > 0.35f) {
             pupilDx = (float) Math.sin(time * 21f) * 1.8f;
@@ -827,6 +941,9 @@ public final class CatView extends View {
 
         if (flipActive) {
             canvas.rotate(flipAngle, 130f, 150f);
+        }
+        if (danceOffset > 0f) {
+            canvas.translate(0f, -danceOffset);
         }
 
         renderer.drawCat(canvas, pal, time, blink, happy, startle, tailAngle, earTwitch,
@@ -869,6 +986,16 @@ public final class CatView extends View {
             float pop = 0.65f + 0.35f * Math.min(1f, heart.age / 0.16f);
             float rot = (float) Math.sin(heart.age * 4.5f + heart.phase) * 14f;
             drawHeart(canvas, heart.x, heart.y, heart.size * pop, rot, heart.color, alpha);
+        }
+
+        // Нотки, летящие вверх в такт музыке
+        for (Note n : notes) {
+            float k = n.age / n.life;
+            int alpha = (int) (255f * Math.min(1f, n.age / 0.12f) * (float) Math.pow(1f - k, 0.9f));
+            if (alpha <= 0) continue;
+            float pop = 0.7f + 0.3f * Math.min(1f, n.age / 0.14f);
+            float rot = (float) Math.sin(n.age * 3.8f + n.phase) * 16f;
+            drawNote(canvas, n.x, n.y, n.size * pop, rot, n.color, alpha, n.kind);
         }
 
         // Восклицательный знак при испуге
@@ -917,6 +1044,59 @@ public final class CatView extends View {
         canvas.restore();
 
         drawUi(canvas, w, h);
+    }
+
+    private void drawNote(Canvas c, float x, float y, float s, float rotDeg, int color, int alpha, int kind) {
+        int col = Palettes.withAlpha(color, alpha);
+        c.save();
+        c.translate(x, y);
+        c.rotate(rotDeg);
+        uiPaint.setColor(col);
+        if (kind == 2) {
+            c.save();
+            c.translate(-s * 0.32f, s * 0.34f);
+            c.rotate(-22f);
+            uiPaint.setStyle(Paint.Style.FILL);
+            c.drawOval(-s * 0.30f, -s * 0.21f, s * 0.30f, s * 0.21f, uiPaint);
+            c.restore();
+            c.save();
+            c.translate(s * 0.38f, s * 0.20f);
+            c.rotate(-22f);
+            c.drawOval(-s * 0.30f, -s * 0.21f, s * 0.30f, s * 0.21f, uiPaint);
+            c.restore();
+            uiPaint.setStyle(Paint.Style.STROKE);
+            uiPaint.setStrokeCap(Paint.Cap.ROUND);
+            uiPaint.setStrokeWidth(s * 0.17f);
+            c.drawLine(-s * 0.04f, s * 0.26f, -s * 0.04f, -s * 0.46f, uiPaint);
+            c.drawLine(s * 0.66f, s * 0.12f, s * 0.66f, -s * 0.60f, uiPaint);
+            uiPaint.setStyle(Paint.Style.FILL);
+            notePath.reset();
+            notePath.moveTo(-s * 0.10f, -s * 0.44f);
+            notePath.lineTo(s * 0.72f, -s * 0.62f);
+            notePath.lineTo(s * 0.72f, -s * 0.44f);
+            notePath.lineTo(-s * 0.10f, -s * 0.26f);
+            notePath.close();
+            c.drawPath(notePath, uiPaint);
+        } else {
+            c.save();
+            c.translate(-s * 0.10f, s * 0.38f);
+            c.rotate(-22f);
+            uiPaint.setStyle(Paint.Style.FILL);
+            c.drawOval(-s * 0.30f, -s * 0.21f, s * 0.30f, s * 0.21f, uiPaint);
+            c.restore();
+            uiPaint.setStyle(Paint.Style.STROKE);
+            uiPaint.setStrokeCap(Paint.Cap.ROUND);
+            uiPaint.setStrokeWidth(s * 0.17f);
+            c.drawLine(s * 0.14f, s * 0.32f, s * 0.14f, -s * 0.56f, uiPaint);
+            uiPaint.setStyle(Paint.Style.FILL);
+            notePath.reset();
+            notePath.moveTo(s * 0.14f, -s * 0.56f);
+            notePath.cubicTo(s * 0.28f, -s * 0.42f, s * 0.58f, -s * 0.34f, s * 0.50f, -s * 0.02f);
+            notePath.cubicTo(s * 0.52f, -s * 0.26f, s * 0.34f, -s * 0.30f, s * 0.14f, -s * 0.34f);
+            notePath.close();
+            c.drawPath(notePath, uiPaint);
+        }
+        c.restore();
     }
 
     private void drawHeart(Canvas c, float x, float y, float s, float rotDeg, int color, int alpha) {
@@ -1053,6 +1233,24 @@ public final class CatView extends View {
             invalidate();
         });
         root.addView(soundBox);
+
+        CheckBox danceBoxLocal = new CheckBox(ctx);
+        danceBoxLocal.setText("Танцевать под музыку на устройстве");
+        danceBoxLocal.setTextSize(16f);
+        danceBoxLocal.setTextColor(0xFF3D2B2B);
+        danceBoxLocal.setChecked(danceWanted);
+        danceBoxLocal.setPadding(0, 0, 0, (int) (8f * density));
+        danceBoxLocal.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked == danceWanted) return;
+            Context c = getContext();
+            if (c instanceof MainActivity) {
+                ((MainActivity) c).requestDanceEnabled(isChecked);
+            } else {
+                setDanceWanted(isChecked);
+            }
+        });
+        danceBox = danceBoxLocal;
+        root.addView(danceBoxLocal);
 
         ScrollView scroll = new ScrollView(ctx);
         scroll.addView(root);

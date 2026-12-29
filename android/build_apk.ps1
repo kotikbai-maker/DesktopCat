@@ -1,6 +1,6 @@
 param(
-    [string]$Version = "1.2.0",
-    [int]$VersionCode = 10200,
+    [string]$Version = "1.3.0",
+    [int]$VersionCode = 10300,
     [string]$OutFile = ""
 )
 

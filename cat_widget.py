@@ -58,6 +58,7 @@ QMenu::separator {
 class CatWidget(QWidget):
     settings_requested = Signal()
     sound_set_requested = Signal(bool)
+    dance_set_requested = Signal(bool)
     reset_position_requested = Signal()
     quit_requested = Signal()
     position_settled = Signal()
@@ -135,6 +136,16 @@ class CatWidget(QWidget):
         self.puffs: list[dict] = []
         self.heart_accum = 0.0
 
+        # Танец под музыку: состояние приходит из beat.MusicListener
+        self.beat_state = None
+        self.dance_enabled = True
+        self.dance = 0.0
+        self.dance_pulse = 0.0
+        self.dance_phase = 0.0
+        self._seen_beat_id = 0
+        self.notes: list[dict] = []
+        self._last_note_at = -10.0
+
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(16)
@@ -146,6 +157,16 @@ class CatWidget(QWidget):
         self.palette_id = palette_id
         self.pal = PALETTES[palette_id]
         self.update()
+
+    def set_beat_state(self, state) -> None:
+        self.beat_state = state
+
+    def set_dance_enabled(self, enabled: bool) -> None:
+        self.dance_enabled = bool(enabled)
+        if not self.dance_enabled:
+            self.dance = 0.0
+            self.dance_pulse = 0.0
+            self.notes.clear()
 
     def relocate_default(self, x: int, y: int) -> None:
         self._reset_motion_state()
@@ -235,7 +256,30 @@ class CatWidget(QWidget):
                     }
                 )
 
+    def _spawn_note(self) -> None:
+        side = random.choice((-1, 1))
+        self.notes.append(
+            {
+                "x": 130.0 + side * random.uniform(34.0, 62.0),
+                "y": random.uniform(84.0, 128.0),
+                "vx": side * random.uniform(4.0, 12.0),
+                "vy": -random.uniform(24.0, 36.0),
+                "size": random.uniform(17.0, 25.0),
+                "kind": random.choice((1, 1, 2)),
+                "phase": random.uniform(0.0, math.tau),
+                "age": 0.0,
+                "life": random.uniform(1.1, 1.65),
+                "color": random.choice(["#FF6F91", "#FF8FA8", "#C084FC", "#F472B6"]),
+            }
+        )
+
     def _update_particles(self, dt: float) -> None:
+        for n in self.notes:
+            n["age"] += dt
+            n["x"] += (n["vx"] + math.sin(n["age"] * 3.2 + n["phase"]) * 9.0) * dt
+            n["y"] += n["vy"] * dt
+        self.notes = [n for n in self.notes if n["age"] < n["life"]]
+
         for h in self.hearts:
             h["age"] += dt
             h["x"] += (h["vx"] + math.sin(h["age"] * 5.0 + h["phase"]) * 15.0) * dt
@@ -312,8 +356,40 @@ class CatWidget(QWidget):
         if not self.dragging and self.dangle < 0.01:
             self.dangle = 0.0
 
+        # Танец под музыку: читаем снимок детектора бита
+        busy = self.jump_active or self.flip_active or self.dragging
+        music_active = False
+        bpm = 0.0
+        if self.dance_enabled and self.beat_state is not None:
+            beat_id, last_beat, bpm, strength, _level = self.beat_state.snapshot()
+            now_perf = time.perf_counter()
+            if beat_id != self._seen_beat_id and beat_id > 0:
+                self._seen_beat_id = beat_id
+                if now_perf - last_beat < 0.6:
+                    self.dance_pulse = max(self.dance_pulse, 0.55 + 0.45 * max(0.0, min(1.0, strength)))
+                    if (
+                        now_perf - self._last_note_at >= 0.22
+                        and len(self.notes) < 10
+                        and random.random() < 0.8
+                    ):
+                        self._last_note_at = now_perf
+                        self._spawn_note()
+            music_active = (now_perf - last_beat) < 1.15
+        target_dance = 1.0 if (self.dance_enabled and music_active and not busy) else 0.0
+        if self.dance_enabled:
+            rate_d = 5.0 if target_dance > self.dance else 2.2
+            self.dance += (target_dance - self.dance) * min(1.0, dt * rate_d)
+            if self.dance < 0.005:
+                self.dance = 0.0
+            self.dance_pulse *= math.exp(-dt * 5.2)
+            dance_hz = (bpm / 60.0) if 55.0 <= bpm <= 190.0 else 1.9
+            self.dance_phase += dt * dance_hz
+        else:
+            self.dance = 0.0
+            self.dance_pulse = 0.0
+
         # Настроение
-        target_happy = 1.0 if (self.petting or self.t < self.happy_until) else 0.0
+        target_happy = 1.0 if (self.petting or self.t < self.happy_until or self.dance > 0.6) else 0.0
         rate = 10.0 if target_happy > self.happy else 4.2
         self.happy += (target_happy - self.happy) * min(1.0, dt * rate)
 
@@ -325,6 +401,11 @@ class CatWidget(QWidget):
             target_tail = -26.0 + math.sin(self.t * 22.0) * 5.0
         elif self.dragging:
             target_tail = math.sin(self.t * 3.4) * 4.0
+        elif self.dance > 0.25 and not self.petting:
+            target_tail = (
+                math.sin(self.dance_phase * math.tau) * 17.0 * self.dance
+                + math.sin(self.t * 3.0) * 4.0
+            )
         elif self.happy > 0.35:
             target_tail = math.sin(self.t * 9.5) * 15.0 - 4.0
         else:
@@ -403,6 +484,22 @@ class CatWidget(QWidget):
                 squash_x *= 1.0 + 0.11 * s
                 squash_y *= 1.0 - 0.15 * s
 
+        # Танец под музыку: покачивание в такт + подскок на удар + сжатие/растяжение
+        dance_offset = 0.0
+        if self.dance > 0.01 and not busy:
+            d = self.dance
+            beat = min(1.2, self.dance_pulse)
+            swing = math.sin(self.dance_phase * math.tau)
+            tilt += swing * 7.5 * d
+            dance_offset = (2.0 + 9.5 * beat) * d
+            squash_x *= 1.0 + 0.045 * beat * d
+            squash_y *= 1.0 - 0.06 * beat * d
+            head_bob = (
+                head_bob * (1.0 - 0.5 * d)
+                + math.sin(self.dance_phase * math.tau * 2.0 + 0.7) * 3.4 * d
+                + beat * 2.2 * d
+            )
+
         # Зрачки следят за курсором; на весу — испуганно бегают
         if self.dragging or self.dangle > 0.35:
             pupil_dx = math.sin(t * 21.0) * 1.8
@@ -420,6 +517,8 @@ class CatWidget(QWidget):
             p.translate(130.0, 150.0)
             p.rotate(self.flip_angle)
             p.translate(-130.0, -150.0)
+        if dance_offset > 0.0:
+            p.translate(0.0, -dance_offset)
 
         draw_cat(
             p,
@@ -473,6 +572,19 @@ class CatWidget(QWidget):
             rot = math.sin(h["age"] * 4.5 + h["phase"]) * 14.0
             self._draw_heart(p, h["x"], h["y"], h["size"] * pop, rot, QColor(h["color"]), alpha)
 
+        # Нотки, летящие вверх в такт музыке (векторные, без шрифтов)
+        for n in self.notes:
+            k = n["age"] / n["life"]
+            fade = min(1.0, n["age"] / 0.12) * (1.0 - k) ** 0.9
+            if fade <= 0.0:
+                continue
+            pop = 0.7 + 0.3 * min(1.0, n["age"] / 0.14)
+            rot = math.sin(n["age"] * 3.8 + n["phase"]) * 16.0
+            self._draw_note(
+                p, n["x"], n["y"], n["size"] * pop, rot, QColor(n["color"]),
+                int(255 * fade), n["kind"],
+            )
+
         # Восклицательный знак при испуге (прыжок, переноска, сальто)
         bang_alpha = 0.0
         bang_x, bang_y = 202.0, 66.0
@@ -510,6 +622,53 @@ class CatWidget(QWidget):
             p.restore()
 
         p.end()
+
+    @staticmethod
+    def _draw_note(p: QPainter, x: float, y: float, s: float, rot_deg: float,
+                   color: QColor, alpha: int, kind: int) -> None:
+        """Векторная нотка: kind=1 — одна восьмая, kind=2 — две связанные."""
+        col = QColor(color)
+        col.setAlpha(alpha)
+        p.save()
+        p.translate(x, y)
+        p.rotate(rot_deg)
+        p.setPen(Qt.NoPen)
+        p.setBrush(col)
+
+        def head(cx: float, cy: float) -> None:
+            p.save()
+            p.translate(cx, cy)
+            p.rotate(-22.0)
+            p.drawEllipse(QPointF(0.0, 0.0), s * 0.30, s * 0.21)
+            p.restore()
+
+        if kind == 2:
+            r = s * 0.085
+            head(-s * 0.32, s * 0.34)
+            head(s * 0.38, s * 0.20)
+            p.setPen(QPen(col, r * 2.0, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(-s * 0.04, s * 0.26), QPointF(-s * 0.04, -s * 0.46))
+            p.drawLine(QPointF(s * 0.66, s * 0.12), QPointF(s * 0.66, -s * 0.60))
+            p.setPen(Qt.NoPen)
+            beam = QPainterPath()
+            beam.moveTo(-s * 0.10, -s * 0.44)
+            beam.lineTo(s * 0.72, -s * 0.62)
+            beam.lineTo(s * 0.72, -s * 0.44)
+            beam.lineTo(-s * 0.10, -s * 0.26)
+            beam.closeSubpath()
+            p.drawPath(beam)
+        else:
+            head(-s * 0.10, s * 0.38)
+            p.setPen(QPen(col, s * 0.17, Qt.SolidLine, Qt.RoundCap))
+            p.drawLine(QPointF(s * 0.14, s * 0.32), QPointF(s * 0.14, -s * 0.56))
+            p.setPen(Qt.NoPen)
+            flag = QPainterPath()
+            flag.moveTo(s * 0.14, -s * 0.56)
+            flag.cubicTo(s * 0.28, -s * 0.42, s * 0.58, -s * 0.34, s * 0.50, -s * 0.02)
+            flag.cubicTo(s * 0.52, -s * 0.26, s * 0.34, -s * 0.30, s * 0.14, -s * 0.34)
+            flag.closeSubpath()
+            p.drawPath(flag)
+        p.restore()
 
     @staticmethod
     def _draw_heart(p: QPainter, x: float, y: float, s: float, rot_deg: float, color: QColor, alpha: int) -> None:
@@ -852,6 +1011,11 @@ class CatWidget(QWidget):
         act_sound.setCheckable(True)
         act_sound.setChecked(self.sound.enabled)
         act_sound.triggered.connect(self.sound_set_requested.emit)
+
+        act_dance = menu.addAction("Танец под музыку")
+        act_dance.setCheckable(True)
+        act_dance.setChecked(self.dance_enabled)
+        act_dance.triggered.connect(self.dance_set_requested.emit)
 
         menu.addSeparator()
         act_reset = menu.addAction("Вернуть кота на место")

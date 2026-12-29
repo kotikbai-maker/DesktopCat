@@ -11,6 +11,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed ^
     --icon "assets\icon.ico" ^
     --version-file "version_info.txt" ^
     --add-data "assets;assets" ^
+    --collect-all pyaudiowpatch ^
     main.py
 
 if exist "dist\DesktopCat.exe" (
