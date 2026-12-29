@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.spec
+build/
+dist/
+.venv/
+venv/
+
+# Собранный exe попадает в GitHub Releases, а не в исходники
+DesktopCat.exe
+release/
