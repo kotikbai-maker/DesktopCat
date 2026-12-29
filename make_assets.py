@@ -26,33 +26,35 @@ def write_wav(path: Path, samples: np.ndarray) -> None:
 
 
 def make_purr() -> np.ndarray:
-    """Бесшовный низкий рокот ~27.5 Гц с шумовой текстурой (2.4 с)."""
-    dur = 2.4
-    fade = 0.14
+    """Мягкий бесшовный низкий рокот ~25 Гц (2.6 с)."""
+    dur = 2.6
+    fade = 0.18
     n = int(SR * (dur + fade))
     t = np.arange(n, dtype=np.float64) / SR
 
-    f_pulse = 27.5  # 66 полных циклов за 2.4 с
-    pulse = (0.5 + 0.5 * np.cos(2.0 * np.pi * f_pulse * t - 0.35)) ** 2.1
+    f_pulse = 25.0  # 65 полных циклов за 2.6 с
+    pulse = (0.5 + 0.5 * np.cos(2.0 * np.pi * f_pulse * t - 0.4)) ** 1.55
 
     rng = np.random.default_rng(11)
     noise = rng.standard_normal(n)
     freqs = np.fft.rfftfreq(n, 1.0 / SR)
+    # Тёплый низкочастотный спектр без резких высоких призвуков
     shape = (
-        np.exp(-0.5 * ((freqs - 150.0) / 140.0) ** 2)
-        + 0.35 * np.exp(-0.5 * ((freqs - 420.0) / 180.0) ** 2)
-        + 0.08 * np.exp(-0.5 * ((freqs - 900.0) / 260.0) ** 2)
+        1.00 * np.exp(-0.5 * ((freqs - 95.0) / 55.0) ** 2)
+        + 0.35 * np.exp(-0.5 * ((freqs - 190.0) / 90.0) ** 2)
+        + 0.06 * np.exp(-0.5 * ((freqs - 380.0) / 120.0) ** 2)
     )
     rumble = np.fft.irfft(np.fft.rfft(noise) * shape, n)
     rumble /= np.max(np.abs(rumble))
 
     tone = (
-        0.45 * np.sin(2.0 * np.pi * 55.0 * t)
-        + 0.22 * np.sin(2.0 * np.pi * 82.5 * t + 0.5)
-        + 0.10 * np.sin(2.0 * np.pi * 110.0 * t + 1.1)
+        0.55 * np.sin(2.0 * np.pi * 50.0 * t)
+        + 0.22 * np.sin(2.0 * np.pi * 75.0 * t + 0.5)
+        + 0.07 * np.sin(2.0 * np.pi * 100.0 * t + 1.1)
     )
-    sig = pulse * (0.85 * rumble + 0.55 * tone)
-    sig *= 0.9 + 0.1 * np.cos(2.0 * np.pi * t / dur)
+    sig = pulse * (0.90 * rumble + 0.55 * tone)
+    # Плавное «дыхание» котика за цикл
+    sig *= 0.88 + 0.12 * np.cos(2.0 * np.pi * t / dur)
 
     # Бесшовная склейка петли: конец плавно перетекает в начало
     end = int(SR * dur)
@@ -62,8 +64,8 @@ def make_purr() -> np.ndarray:
     out[:f] = sig[:f] * np.sin(w) + sig[end:end + f] * np.cos(w)
 
     out -= out.mean()
-    out = np.tanh(out / (np.max(np.abs(out)) + 1e-9) * 1.1)
-    out = out / np.max(np.abs(out)) * 0.62
+    out = np.tanh(out / (np.max(np.abs(out)) + 1e-9) * 0.9)
+    out = out / np.max(np.abs(out)) * 0.42
     return out
 
 
@@ -75,60 +77,112 @@ def make_meow(
     *,
     seed: int = 1,
     rough: float = 0.0,
-    breath: float = 0.035,
-    peak: float = 0.82,
+    breath: float = 0.02,
+    peak: float = 0.46,
 ) -> np.ndarray:
-    """Синтез «мяу»: гармонический источник с глиссандо и формантами."""
+    """Мягкий синтез «мяу»: тёплые гармоники, плавная атака без резкости."""
     n = int(SR * dur)
     t = np.arange(n, dtype=np.float64) / SR
     u = t / dur
     xs = np.linspace(0.0, 1.0, len(f0_points))
 
     f0 = np.interp(u, xs, f0_points)
-    vibrato = 1.0 + 0.018 * np.sin(2.0 * np.pi * 6.5 * t + 0.3) * np.clip((u - 0.12) * 5.0, 0.0, 1.0)
+    vibrato = 1.0 + 0.012 * np.sin(2.0 * np.pi * 5.2 * t + 0.4) * np.clip((u - 0.14) * 4.5, 0.0, 1.0)
     f0 = f0 * vibrato
-    f0 = f0 * np.where(u > 0.86, 1.0 - 0.16 * (u - 0.86) / 0.14, 1.0)
+    f0 = f0 * np.where(u > 0.88, 1.0 - 0.09 * (u - 0.88) / 0.12, 1.0)
 
     F1 = np.interp(u, xs, f1_points)
     F2 = np.interp(u, xs, f2_points)
     phase = np.cumsum(f0) / SR
 
     sig = np.zeros(n, dtype=np.float64)
-    for k in range(1, 15):
+    for k in range(1, 11):
         fk = k * f0
-        amp_h = 1.0 / (k ** 0.95)
+        amp_h = 1.0 / (k ** 1.15)
         form = (
             1.0
-            + 3.0 * np.exp(-0.5 * ((fk - F1) / 270.0) ** 2)
-            + 1.6 * np.exp(-0.5 * ((fk - F2) / 430.0) ** 2)
+            + 2.2 * np.exp(-0.5 * ((fk - F1) / 300.0) ** 2)
+            + 0.65 * np.exp(-0.5 * ((fk - F2) / 480.0) ** 2)
         )
-        form /= 1.0 + (fk / 5200.0) ** 2
-        sig += amp_h * form * np.sin(2.0 * np.pi * k * phase + k * 0.35)
+        form /= 1.0 + (fk / 3600.0) ** 2
+        sig += amp_h * form * np.sin(2.0 * np.pi * k * phase + k * 0.30)
 
     env = np.ones(n, dtype=np.float64)
-    a = max(1, int(0.028 * SR))
-    env[:a] = np.linspace(0.0, 1.0, a) ** 1.4
-    r0 = min(n - 1, int(0.70 * n))
-    env[r0:] = np.linspace(1.0, 0.0, n - r0) ** 1.7
-    env *= 0.78 + 0.22 * np.sin(np.pi * u) ** 0.8
+    a = max(1, int(0.050 * SR))
+    env[:a] = np.sin(0.5 * np.pi * np.linspace(0.0, 1.0, a)) ** 2
+    r0 = min(n - 1, int(0.62 * n))
+    env[r0:] = np.linspace(1.0, 0.0, n - r0) ** 1.6
+    env *= 0.76 + 0.24 * np.sin(np.pi * u) ** 0.9
 
     if rough > 0.0:
-        env *= 1.0 + rough * np.exp(-u * 16.0) * np.sin(2.0 * np.pi * 33.0 * t)
+        env *= 1.0 + rough * np.exp(-u * 14.0) * np.sin(2.0 * np.pi * 29.0 * t)
 
     sig *= env
 
     rng = np.random.default_rng(seed)
     noise = rng.standard_normal(n)
-    noise = np.convolve(noise, np.ones(6) / 6.0, mode="same")
+    noise = np.convolve(noise, np.ones(18) / 18.0, mode="same")
     sig += breath * noise * env * np.max(np.abs(sig))
 
+    # Мягкий спад высоких частот
+    freqs_full = np.fft.rfftfreq(n, 1.0 / SR)
+    spec = np.fft.rfft(sig)
+    spec *= 1.0 / np.sqrt(1.0 + (freqs_full / 3000.0) ** 4)
+    sig = np.fft.irfft(spec, n)
+
     sig -= sig.mean()
-    sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-9) * 1.2)
+    sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-9) * 0.9)
     sig = sig / np.max(np.abs(sig)) * peak
     # Плавные края, чтобы не было щелчков
-    edge = min(n // 8, int(0.004 * SR))
-    sig[:edge] *= np.linspace(0.0, 1.0, edge)
-    sig[-edge:] *= np.linspace(1.0, 0.0, edge)
+    edge = min(n // 8, int(0.006 * SR))
+    sig[:edge] *= np.linspace(0.0, 1.0, edge) ** 1.4
+    sig[-edge:] *= np.linspace(1.0, 0.0, edge) ** 1.4
+    return sig
+
+
+def make_mrrp() -> np.ndarray:
+    """Короткое мягкое «мррр» при взятии котика на руки (0.24 с)."""
+    dur = 0.24
+    n = int(SR * dur)
+    t = np.arange(n, dtype=np.float64) / SR
+    u = t / dur
+    xs = [0.0, 0.35, 0.7, 1.0]
+
+    f0 = np.interp(u, xs, [330.0, 490.0, 520.0, 400.0])
+    f0 *= 1.0 + 0.045 * np.sin(2.0 * np.pi * 27.0 * t)  # нежная трель
+    F1 = np.interp(u, xs, [700.0, 950.0, 1000.0, 780.0])
+    F2 = np.interp(u, xs, [1900.0, 2400.0, 2500.0, 2000.0])
+    phase = np.cumsum(f0) / SR
+
+    sig = np.zeros(n, dtype=np.float64)
+    for k in range(1, 9):
+        fk = k * f0
+        amp_h = 1.0 / (k ** 1.25)
+        form = (
+            1.0
+            + 1.9 * np.exp(-0.5 * ((fk - F1) / 280.0) ** 2)
+            + 0.45 * np.exp(-0.5 * ((fk - F2) / 430.0) ** 2)
+        )
+        form /= 1.0 + (fk / 3300.0) ** 2
+        sig += amp_h * form * np.sin(2.0 * np.pi * k * phase + k * 0.25)
+
+    env = np.sin(np.pi * np.clip(u * 1.04, 0.0, 1.0)) ** 0.85
+    env *= 0.72 + 0.28 * np.sin(np.pi * np.clip(u * 1.15, 0.0, 1.0)) ** 1.2
+    sig *= env
+
+    rng = np.random.default_rng(7)
+    noise = rng.standard_normal(n)
+    noise = np.convolve(noise, np.ones(20) / 20.0, mode="same")
+    sig += 0.02 * noise * env * np.max(np.abs(sig))
+
+    freqs = np.fft.rfftfreq(n, 1.0 / SR)
+    sig = np.fft.irfft(np.fft.rfft(sig) / np.sqrt(1.0 + (freqs / 2800.0) ** 4), n)
+    sig -= sig.mean()
+    sig = np.tanh(sig / (np.max(np.abs(sig)) + 1e-9) * 0.85)
+    sig = sig / np.max(np.abs(sig)) * 0.40
+    edge = max(1, int(0.010 * SR))
+    sig[:edge] *= np.sin(0.5 * np.pi * np.linspace(0.0, 1.0, edge)) ** 2
+    sig[-edge:] *= np.cos(0.5 * np.pi * np.linspace(0.0, 1.0, edge)) ** 2
     return sig
 
 
@@ -206,24 +260,27 @@ def main() -> None:
     purr = make_purr()
     write_wav(ASSETS / "purr.wav", purr)
 
+    write_wav(ASSETS / "mrrp.wav", make_mrrp())
+
     meows = {
         "meow1.wav": make_meow(
             0.48,
-            [520, 760, 900, 760, 560],
-            [900, 1300, 1600, 1200, 800],
-            [2500, 3000, 3300, 2800, 2200],
+            [500, 700, 820, 700, 540],
+            [850, 1200, 1450, 1150, 800],
+            [2300, 2700, 2900, 2500, 2100],
             seed=1,
-            rough=0.04,
+            rough=0.03,
+            peak=0.46,
         ),
         "meow2.wav": make_meow(
-            0.38,
-            [650, 950, 1050, 900, 700],
-            [1000, 1400, 1700, 1300, 900],
-            [2700, 3200, 3500, 2900, 2300],
+            0.40,
+            [600, 840, 950, 840, 660],
+            [1000, 1350, 1550, 1250, 900],
+            [2400, 2800, 3000, 2600, 2200],
             seed=2,
-            rough=0.10,
-            breath=0.05,
-            peak=0.85,
+            rough=0.06,
+            breath=0.025,
+            peak=0.44,
         ),
         "meow3.wav": make_meow(
             0.58,
@@ -231,8 +288,9 @@ def main() -> None:
             [850, 1250, 1500, 1150, 780],
             [2400, 2900, 3200, 2700, 2100],
             seed=3,
-            rough=0.24,
-            breath=0.06,
+            rough=0.16,
+            breath=0.03,
+            peak=0.46,
         ),
     }
     for name, data in meows.items():

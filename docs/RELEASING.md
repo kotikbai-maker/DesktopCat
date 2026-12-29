@@ -1,7 +1,7 @@
 # Как выпускать релизы DesktopCat
 
 В проекте используется [Semantic Versioning](https://semver.org/lang/ru/):
-`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.0.1`, `v1.1.0`.
+`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.1.0`, `v1.2.0`.
 
 ## Что лежит в релизе
 
@@ -25,7 +25,7 @@
    build.bat
    DesktopCat.exe
    ```
-   Проверьте глажку, прыжок, звук, смену раскраски и перезапуск.
+   Проверьте глажку, прыжок, переноску с сальто, звук, смену раскраски и перезапуск.
 4. Закоммитьте изменения:
    ```bat
    git add .
@@ -46,13 +46,13 @@ New-Item -ItemType Directory -Force release | Out-Null
 Copy-Item dist\DesktopCat.exe release\DesktopCat.exe -Force
 Copy-Item README.md, LICENSE release\ -Force
 Compress-Archive -Path release\DesktopCat.exe, release\README.md, release\LICENSE `
-    -DestinationPath release\DesktopCat-v1.0.0-win64.zip -Force
+    -DestinationPath release\DesktopCat-v1.1.0-win64.zip -Force
 
 $exeHash = (Get-FileHash release\DesktopCat.exe -Algorithm SHA256).Hash.ToLower()
-$zipHash = (Get-FileHash release\DesktopCat-v1.0.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+$zipHash = (Get-FileHash release\DesktopCat-v1.1.0-win64.zip -Algorithm SHA256).Hash.ToLower()
 @(
     "DesktopCat.exe  $exeHash",
-    "DesktopCat-v1.0.0-win64.zip  $zipHash"
+    "DesktopCat-v1.1.0-win64.zip  $zipHash"
 ) | Set-Content release\SHA256SUMS.txt -Encoding ascii
 
 # 3. Проверка авторизации (один раз)
@@ -61,29 +61,33 @@ gh auth status
 gh auth login
 
 # 4. Тег и релиз
-git tag v1.0.0
-git push origin v1.0.0
-gh release create v1.0.0 `
+git tag v1.1.0
+git push origin v1.1.0
+gh release create v1.1.0 `
     release\DesktopCat.exe `
-    release\DesktopCat-v1.0.0-win64.zip `
+    release\DesktopCat-v1.1.0-win64.zip `
     release\SHA256SUMS.txt `
-    --title "DesktopCat v1.0.0" `
+    --title "DesktopCat v1.1.0" `
     --notes-file release\RELEASE_NOTES.md
 ```
+
+Загрузка `DesktopCat.exe` (~37 МБ) и ZIP на GitHub может занять несколько минут — это
+нормально, `gh release create` не завершится, пока все файлы не загрузятся. Пока идёт
+загрузка, релиз виден как черновик; после завершения он публикуется автоматически.
 
 Пример `release/RELEASE_NOTES.md`:
 
 ```markdown
-## DesktopCat v1.0.0 — первый релиз
+## DesktopCat v1.1.0 — переноска, сальто и мягкие звуки
 
 ### Что умеет
-- Глажка: зажмите ЛКМ на котике и двигайте мышью — мурчание, сердечки, довольная мордочка.
-- Клик по котику — испуг, мяуканье и прыжок в сторону от курсора.
-- 6 раскрасок и отключение звука в настройках.
-- Иконка в трее, контекстное меню, автосохранение позиции.
+- Глажка, прыжок от клика, 6 раскрасок и отключение звука.
+- Переноска: потяните котика вверх — испуганная мордочка, свешенные лапки и хвост.
+- Отпустите повыше — сальто и возвращение вниз; резкий рывок мышью — котик выскальзывает.
+- Мягкие звуки: приглушённое мурчание, мягкие «мяу» и «мррр» при взятии на руки.
 
 ### Установка
-1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.0.0-win64.zip`).
+1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.1.0-win64.zip`).
 2. Запустите файл — установка и Python не нужны.
 3. При предупреждении SmartScreen: «Подробнее» → «Выполнить в любом случае».
 
@@ -128,19 +132,19 @@ git push origin vX.Y.Z
 Создать черновик:
 
 ```bat
-gh release create v1.0.0 --draft --title "DesktopCat v1.0.0" --notes-file release\RELEASE_NOTES.md
+gh release create v1.1.0 --draft --title "DesktopCat v1.1.0" --notes-file release\RELEASE_NOTES.md
 ```
 
 Добавить файлы в существующий релиз:
 
 ```bat
-gh release upload v1.0.0 release\DesktopCat.exe release\DesktopCat-v1.0.0-win64.zip release\SHA256SUMS.txt --clobber
+gh release upload v1.1.0 release\DesktopCat.exe release\DesktopCat-v1.1.0-win64.zip release\SHA256SUMS.txt --clobber
 ```
 
 Опубликовать черновик:
 
 ```bat
-gh release edit v1.0.0 --draft=false
+gh release edit v1.1.0 --draft=false
 ```
 
 ## Чек-лист перед публикацией

@@ -22,6 +22,7 @@ class SoundPlayer:
     def __init__(self, enabled: bool = True) -> None:
         self.base = assets_dir()
         self.purr_path = self.base / "purr.wav"
+        self.mrrp_path = self.base / "mrrp.wav"
         self.meow_paths = sorted(self.base.glob("meow*.wav"))
         self.enabled = bool(enabled)
         self.purring = False
@@ -63,6 +64,20 @@ class SoundPlayer:
                 winsound.PlaySound(None, 0)
             except RuntimeError:
                 pass
+
+    def play_mrrp(self) -> None:
+        """Короткое мягкое «мррр» — котика взяли на руки."""
+        if not self.enabled or winsound is None or not self.mrrp_path.exists():
+            return
+        self.purring = False
+        try:
+            winsound.PlaySound(None, 0)
+            winsound.PlaySound(
+                str(self.mrrp_path),
+                winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
+            )
+        except RuntimeError:
+            pass
 
     def play_meow(self) -> None:
         if not self.enabled or winsound is None:

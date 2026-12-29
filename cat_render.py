@@ -144,20 +144,26 @@ def draw_cat(
     tilt: float = 0.0,
     air: float = 0.0,
     head_bob: float = 0.0,
+    dangle: float = 0.0,
     draw_shadow: bool = True,
 ) -> None:
-    """Рисует котика в координатах 260x260. Требует включённого Antialiasing."""
+    """Рисует котика в координатах 260x260. Требует включённого Antialiasing.
+
+    ``dangle`` (0..1) — котика держат на весу: хвост и лапки свешиваются вниз и
+    покачиваются, тень на земле исчезает.
+    """
     outline = pal["outline"]
     feature = pal["feature"]
     body_color = pal["body"]
+    d = max(0.0, min(1.0, dangle))
 
     p.save()
     p.setRenderHint(QPainter.Antialiasing, True)
 
-    # Мягкая тень под котом
-    if draw_shadow:
+    # Мягкая тень под котом (на весу тени нет)
+    if draw_shadow and d < 0.98:
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(20, 15, 25, int(46 * (1.0 - 0.35 * air))))
+        p.setBrush(QColor(20, 15, 25, int(46 * (1.0 - 0.35 * air) * (1.0 - d))))
         p.drawEllipse(QRectF(70, 235, 120, 16))
 
     p.save()
@@ -170,11 +176,21 @@ def draw_cat(
     # --- Хвост ---
     p.save()
     p.translate(170, 214)
-    p.rotate(tail_angle)
-    tail_path = QPainterPath()
-    tail_path.moveTo(0, 0)
-    tail_path.cubicTo(26, 6, 52, -12, 46, -62)
     tail_color = pal.get("tail_color", body_color)
+    if d > 0.02:
+        # На весу хвост свисает вниз и тихонько покачивается
+        sway = math.sin(time * 4.6) * (2.0 + 3.0 * d)
+        p.rotate(tail_angle)
+        tail_path = QPainterPath()
+        tail_path.moveTo(0, 0)
+        tail_path.cubicTo(12.0, 8.0, 12.0 + sway, 24.0, 3.0 + sway * 1.5, 38.0 + 3.0 * d)
+        tip_x, tip_y = 3.0 + sway * 1.5, 38.0 + 3.0 * d
+    else:
+        p.rotate(tail_angle)
+        tail_path = QPainterPath()
+        tail_path.moveTo(0, 0)
+        tail_path.cubicTo(26, 6, 52, -12, 46, -62)
+        tip_x, tip_y = 46.0, -62.0
 
     p.setBrush(Qt.NoBrush)
     p.setPen(_pen(outline, 22.0))
@@ -185,7 +201,7 @@ def draw_cat(
     if pal.get("tail_tip"):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(pal["tail_tip"]))
-        p.drawEllipse(QPointF(46, -62), 8.5, 8.5)
+        p.drawEllipse(QPointF(tip_x, tip_y), 8.5, 8.5)
     p.restore()
 
     # --- Тело ---
@@ -219,22 +235,60 @@ def draw_cat(
     p.setBrush(QColor(pal["belly"]))
     p.drawEllipse(QRectF(103, 164, 54, 56))
 
+    paw_color = pal.get("paw", body_color)
+
+    # Задние лапки на весу: свешиваются из-под бёдер и болтают лапками
+    if d > 0.02:
+        hang = 23.0 * d
+        for cx, phase, side in ((82.0, 0.0, -1.0), (178.0, 1.7, 1.0)):
+            swing = math.sin(time * 6.2 + phase) * 7.0 * d
+            p.save()
+            p.translate(cx, 212.0)
+            p.rotate(side * 5.0 * d + swing)
+            leg = QRectF(-8.5, 0.0, 17.0, 18.0 + hang)
+            p.setPen(_pen(outline, 2.6))
+            p.setBrush(QColor(body_color))
+            p.drawRoundedRect(leg, 8.5, 8.5)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(paw_color))
+            p.drawRoundedRect(QRectF(-6.0, leg.height() - 11.0, 12.0, 8.5), 4.2, 4.2)
+            p.restore()
+
     # Задние лапки (бедра)
     for rect in (QRectF(64, 178, 55, 52), QRectF(141, 178, 55, 52)):
         p.setPen(_pen(outline, 2.6))
         p.setBrush(QColor(body_color))
         p.drawEllipse(rect)
 
-    # Передние лапки
-    paw_color = pal.get("paw", body_color)
-    for rect in (QRectF(93, 214, 39, 24), QRectF(128, 214, 39, 24)):
-        p.setPen(_pen(outline, 2.6))
-        p.setBrush(QColor(paw_color))
-        p.drawEllipse(rect)
+    if d > 0.02:
+        # Передние лапки на весу: вытянуты вниз и покачиваются
+        hang = 24.0 * d
+        for cx, phase, side in ((108.0, 0.0, -1.0), (152.0, 1.5, 1.0)):
+            swing = math.sin(time * 5.4 + phase) * 6.0 * d
+            p.save()
+            p.translate(cx, 208.0)
+            p.rotate(side * 3.0 * d + swing)
+            leg = QRectF(-9.5, 0.0, 19.0, 22.0 + hang)
+            p.setPen(_pen(outline, 2.6))
+            p.setBrush(QColor(body_color))
+            p.drawRoundedRect(leg, 9.5, 9.5)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(paw_color))
+            p.drawRoundedRect(QRectF(-6.5, leg.height() - 12.0, 13.0, 9.5), 4.7, 4.7)
+            p.setPen(_pen(feature, 1.5, 150))
+            p.drawLine(QPointF(-2.4, leg.height() - 6.2), QPointF(-2.4, leg.height() - 2.0))
+            p.drawLine(QPointF(2.4, leg.height() - 6.2), QPointF(2.4, leg.height() - 2.0))
+            p.restore()
+    else:
+        # Обычные передние лапки
+        for rect in (QRectF(93, 214, 39, 24), QRectF(128, 214, 39, 24)):
+            p.setPen(_pen(outline, 2.6))
+            p.setBrush(QColor(paw_color))
+            p.drawEllipse(rect)
 
-    p.setPen(_pen(feature, 1.6, 150))
-    for x in (105, 120, 140, 155):
-        p.drawLine(QPointF(x, 225), QPointF(x, 234))
+        p.setPen(_pen(feature, 1.6, 150))
+        for x in (105, 120, 140, 155):
+            p.drawLine(QPointF(x, 225), QPointF(x, 234))
 
     # Ошейник (лента)
     p.setPen(_pen(outline, 2.2))

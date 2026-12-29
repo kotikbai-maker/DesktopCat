@@ -1,4 +1,4 @@
-"""Виджет котика: прозраное окно поверх рабочего стола, анимация, глажка и прыжки."""
+"""Виджет котика: прозрачное окно поверх рабочего стола, анимация, глажка, прыжки и переноска."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 import random
 import time
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QCursor,
@@ -19,6 +19,14 @@ from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from cat_render import WIDGET_H, WIDGET_W, draw_cat
 from palettes import PALETTES
 from sound import SoundPlayer
+
+# Порог «резкого рывка» мышью при переноске (пикселей в секунду): котик срывается
+# и падает с сальто, если дёрнуть мышь слишком резко.
+SLIP_SPEED = 4500.0
+# Минимальная высота над полом, с которой отпущенный котик делает сальто.
+FLIP_MIN_HEIGHT = 40.0
+# Насколько нужно потянуть вверх, чтобы взять котика на руки вместо глажки.
+PICKUP_UP = 14.0
 
 MENU_STYLE = """
 QMenu {
@@ -70,7 +78,10 @@ class CatWidget(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setFixedSize(WIDGET_W, WIDGET_H)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("Зажмите и двигайте мышью — погладить. Клик — котик отпрыгнет.")
+        self.setToolTip(
+            "Зажмите и двигайте мышью — погладить. Клик — котик отпрыгнет.\n"
+            "Потяните вверх — взять на руки; отпустите повыше — сальто и возвращение вниз."
+        )
 
         now = time.perf_counter()
         self.start_time = now
@@ -100,11 +111,24 @@ class CatWidget(QWidget):
         self.moved_dist = 0.0
         self.pet_activated = False
 
-        # Прыжок
+        # Прыжок от клика
         self.jump_active = False
         self.jump: dict | None = None
         self.jump_progress = 0.0
         self.landed_at = -10.0
+
+        # Переноска, болтающиеся лапки и сальто
+        self.dragging = False
+        self.drag_grab = QPointF()
+        self.drag_started_at = 0.0
+        self.drag_samples: list[tuple[float, float, float]] = []
+        self.drag_speed = 0.0
+        self.drag_vx = 0.0
+        self.dangle = 0.0
+        self.flip_active = False
+        self.flip: dict | None = None
+        self.flip_progress = 0.0
+        self.flip_angle = 0.0
 
         # Частицы
         self.hearts: list[dict] = []
@@ -124,12 +148,30 @@ class CatWidget(QWidget):
         self.update()
 
     def relocate_default(self, x: int, y: int) -> None:
+        self._reset_motion_state()
+        self.move(int(x), int(y))
+        self.position_settled.emit()
+
+    def _reset_motion_state(self) -> None:
+        if self.petting:
+            self.sound.stop_purr()
+        self.petting = False
+        self.pressed = False
+        self.pet_activated = False
+        self.dragging = False
+        self.drag_samples = []
+        self.drag_speed = 0.0
+        self.drag_vx = 0.0
         self.jump_active = False
         self.jump = None
         self.jump_progress = 0.0
+        self.flip_active = False
+        self.flip = None
+        self.flip_progress = 0.0
+        self.flip_angle = 0.0
+        self.dangle = 0.0
         self.landed_at = -10.0
-        self.move(int(x), int(y))
-        self.position_settled.emit()
+        self.setCursor(Qt.PointingHandCursor)
 
     # --------------------------------------------------------------- helpers
     def _is_over_cat(self, pos: QPointF) -> bool:
@@ -143,6 +185,18 @@ class CatWidget(QWidget):
         if 88 <= x <= 172 and 214 <= y <= 242:  # лапки
             return True
         return False
+
+    def _avail_geometry(self, global_pos: QPointF | None = None) -> QRect:
+        screen = None
+        if global_pos is not None:
+            screen = QApplication.screenAt(global_pos.toPoint())
+        if screen is None:
+            screen = QApplication.screenAt(self.frameGeometry().center())
+        if screen is None:
+            screen = QApplication.primaryScreen()
+        if screen is None:
+            screen = self.screen()
+        return screen.availableGeometry()
 
     def _spawn_heart(self, x: float | None = None, y: float | None = None) -> None:
         if x is None or y is None:
@@ -213,7 +267,7 @@ class CatWidget(QWidget):
         if self.pressed and not (QApplication.mouseButtons() & Qt.LeftButton):
             self._finish_press(cancelled=True)
 
-        # Прыжок
+        # Прыжок от клика
         if self.jump_active and self.jump is not None:
             j = self.jump
             j["t"] += dt / j["dur"]
@@ -231,17 +285,46 @@ class CatWidget(QWidget):
                 self._spawn_landing_puffs()
                 self.position_settled.emit()
 
+        # Сальто и падение вниз после переноски
+        if self.flip_active and self.flip is not None:
+            f = self.flip
+            f["t"] += dt / f["dur"]
+            p = min(1.0, f["t"])
+            self.flip_progress = p
+            self.flip_angle = f["spin"] * p
+            x = f["sx"] + (f["tx"] - f["sx"]) * p
+            # Ускорение свободного падения: сначала медленно, к земле быстрее
+            y = f["sy"] + (f["ty"] - f["sy"]) * (p ** 1.65)
+            self.move(int(round(x)), int(round(y)))
+            if f["t"] >= 1.0:
+                self.move(int(round(f["tx"])), int(round(f["ty"])))
+                self.flip_active = False
+                self.flip = None
+                self.flip_progress = 0.0
+                self.flip_angle = 0.0
+                self.landed_at = self.t
+                self._spawn_landing_puffs()
+                self.position_settled.emit()
+
+        # Плавное появление/исчезновение «висячих» лапок
+        target_dangle = 1.0 if self.dragging else 0.0
+        self.dangle += (target_dangle - self.dangle) * min(1.0, dt * 14.0)
+        if not self.dragging and self.dangle < 0.01:
+            self.dangle = 0.0
+
         # Настроение
         target_happy = 1.0 if (self.petting or self.t < self.happy_until) else 0.0
         rate = 10.0 if target_happy > self.happy else 4.2
         self.happy += (target_happy - self.happy) * min(1.0, dt * rate)
 
-        target_startle = 1.0 if self.jump_active else 0.0
+        target_startle = 1.0 if (self.jump_active or self.flip_active or self.dragging) else 0.0
         self.startle += (target_startle - self.startle) * min(1.0, dt * 14.0)
 
         # Хвост
-        if self.jump_active:
+        if self.jump_active or self.flip_active:
             target_tail = -26.0 + math.sin(self.t * 22.0) * 5.0
+        elif self.dragging:
+            target_tail = math.sin(self.t * 3.4) * 4.0
         elif self.happy > 0.35:
             target_tail = math.sin(self.t * 9.5) * 15.0 - 4.0
         else:
@@ -274,8 +357,9 @@ class CatWidget(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
 
         t = self.t
+        busy = self.jump_active or self.flip_active or self.dragging
         blink = 1.0
-        if not self.jump_active and self.happy < 0.45:
+        if not busy and self.happy < 0.45:
             bp = (t - self.blink_start) / 0.14
             if 0.0 <= bp <= 1.0:
                 blink = max(0.0, 1.0 - math.sin(math.pi * bp))
@@ -292,6 +376,14 @@ class CatWidget(QWidget):
         tilt = 0.0
         air = 0.0
 
+        # Котик висит на руках: вытягивается и тихонько покачивается
+        if self.dangle > 0.01:
+            d = self.dangle
+            squash_y *= 1.0 + 0.045 * d
+            squash_x *= 1.0 - 0.025 * d
+            tilt += math.sin(t * 4.2) * 2.4 * d
+            head_bob *= (1.0 - 0.6 * d)
+
         if self.jump_active and self.jump is not None:
             p_j = self.jump_progress
             air = math.sin(math.pi * p_j)
@@ -299,6 +391,11 @@ class CatWidget(QWidget):
             squash_x = 1.0 + 0.06 * air
             squash_y = 1.0 - 0.045 * air
             head_bob *= (1.0 - air)
+        elif self.flip_active and self.flip is not None:
+            air = 1.0
+            squash_x = 1.03
+            squash_y = 0.985
+            head_bob = 0.0
         else:
             dl = t - self.landed_at
             if 0.0 <= dl < 0.7:
@@ -306,12 +403,23 @@ class CatWidget(QWidget):
                 squash_x *= 1.0 + 0.11 * s
                 squash_y *= 1.0 - 0.15 * s
 
-        # Зрачки следят за курсором
-        cursor_local = self.mapFromGlobal(QCursor.pos())
-        ndx = max(-1.0, min(1.0, (cursor_local.x() - 130) / 85.0))
-        ndy = max(-1.0, min(1.0, (cursor_local.y() - 112) / 85.0))
-        pupil_dx = ndx * 3.2
-        pupil_dy = ndy * 2.4
+        # Зрачки следят за курсором; на весу — испуганно бегают
+        if self.dragging or self.dangle > 0.35:
+            pupil_dx = math.sin(t * 21.0) * 1.8
+            pupil_dy = math.sin(t * 15.7 + 0.8) * 1.4
+        else:
+            cursor_local = self.mapFromGlobal(QCursor.pos())
+            ndx = max(-1.0, min(1.0, (cursor_local.x() - 130) / 85.0))
+            ndy = max(-1.0, min(1.0, (cursor_local.y() - 112) / 85.0))
+            pupil_dx = ndx * 3.2
+            pupil_dy = ndy * 2.4
+
+        p.save()
+        if self.flip_active:
+            # Сальто: вращаем всего котика вокруг центра
+            p.translate(130.0, 150.0)
+            p.rotate(self.flip_angle)
+            p.translate(-130.0, -150.0)
 
         draw_cat(
             p,
@@ -329,7 +437,23 @@ class CatWidget(QWidget):
             tilt=tilt,
             air=air,
             head_bob=head_bob,
+            dangle=self.dangle,
+            draw_shadow=not (self.dragging or self.flip_active or self.dangle > 0.05),
         )
+        p.restore()
+
+        # Капелька пота у испуганного котика на весу
+        if self.dangle > 0.15:
+            da = max(0.0, min(1.0, self.dangle))
+            dx = 202.0 + 2.5 * math.sin(t * 4.0)
+            dy = 84.0 + 3.5 * math.sin(t * 5.3 + 0.5)
+            drop = QPainterPath()
+            drop.moveTo(dx, dy - 8.0)
+            drop.quadTo(dx + 6.0, dy + 2.0, dx, dy + 6.0)
+            drop.quadTo(dx - 6.0, dy + 2.0, dx, dy - 8.0)
+            p.setPen(QPen(QColor(120, 180, 230, int(210 * da)), 1.6))
+            p.setBrush(QColor(175, 220, 250, int(200 * da)))
+            p.drawPath(drop)
 
         # Пыль при приземлении
         for f in self.puffs:
@@ -349,25 +473,41 @@ class CatWidget(QWidget):
             rot = math.sin(h["age"] * 4.5 + h["phase"]) * 14.0
             self._draw_heart(p, h["x"], h["y"], h["size"] * pop, rot, QColor(h["color"]), alpha)
 
-        # Восклицательный знак при испуге
+        # Восклицательный знак при испуге (прыжок, переноска, сальто)
+        bang_alpha = 0.0
+        bang_x, bang_y = 202.0, 66.0
+        bang_pop = 1.0
+        bang_rot = 13.0
         if self.jump_active and self.jump is not None:
             p_j = self.jump_progress
             if p_j < 0.85:
-                alpha = 255 if p_j < 0.55 else int(255 * (1.0 - (p_j - 0.55) / 0.30))
-                pop = 0.55 + 0.45 * min(1.0, p_j / 0.12)
-                p.save()
-                p.translate(202, 66 - 10 * min(1.0, p_j * 5.0))
-                p.rotate(13)
-                p.scale(pop, pop)
-                outline = QColor(self.pal["outline"])
-                outline.setAlpha(alpha)
-                p.setPen(QPen(outline, 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-                p.setBrush(QColor(255, 92, 102, alpha))
-                bar = QPainterPath()
-                bar.addRoundedRect(QRectF(-5.0, -34.0, 10.0, 27.0), 5.0, 5.0)
-                p.drawPath(bar)
-                p.drawEllipse(QPointF(0.0, 4.0), 5.6, 5.6)
-                p.restore()
+                bang_alpha = 255.0 if p_j < 0.55 else 255.0 * (1.0 - (p_j - 0.55) / 0.30)
+                bang_pop = 0.55 + 0.45 * min(1.0, p_j / 0.12)
+                bang_y = 66.0 - 10.0 * min(1.0, p_j * 5.0)
+        elif self.dragging:
+            bang_alpha = 255.0
+            bang_pop = 0.94 + 0.08 * math.sin(t * 26.0)
+            bang_x += math.sin(t * 41.0) * 2.2
+            bang_rot = 13.0 + math.sin(t * 37.0) * 6.0
+        elif self.flip_active and self.flip is not None and self.flip_progress < 0.55:
+            fp = self.flip_progress
+            bang_alpha = 255.0 if fp < 0.30 else 255.0 * (1.0 - (fp - 0.30) / 0.25)
+
+        if bang_alpha > 0.0:
+            alpha = int(max(0, min(255, bang_alpha)))
+            p.save()
+            p.translate(bang_x, bang_y)
+            p.rotate(bang_rot)
+            p.scale(bang_pop, bang_pop)
+            outline = QColor(self.pal["outline"])
+            outline.setAlpha(alpha)
+            p.setPen(QPen(outline, 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setBrush(QColor(255, 92, 102, alpha))
+            bar = QPainterPath()
+            bar.addRoundedRect(QRectF(-5.0, -34.0, 10.0, 27.0), 5.0, 5.0)
+            p.drawPath(bar)
+            p.drawEllipse(QPointF(0.0, 4.0), 5.6, 5.6)
+            p.restore()
 
         p.end()
 
@@ -392,10 +532,10 @@ class CatWidget(QWidget):
     # ---------------------------------------------------------------- mouse
     def mousePressEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.LeftButton:
-            if self.jump_active:
+            if self.jump_active or self.flip_active:
                 event.accept()
                 return
-            pos = event.position()
+            pos = QPointF(event.position())
             self.pressed = True
             self.press_on_cat = self._is_over_cat(pos)
             self.press_pos = QPointF(pos)
@@ -410,12 +550,26 @@ class CatWidget(QWidget):
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
         if self.pressed:
+            if self.dragging:
+                self._update_drag(event.globalPosition())
+                event.accept()
+                return
+
             pos = event.position()
+            gpos = event.globalPosition()
             dx = pos.x() - self.last_pos.x()
             dy = pos.y() - self.last_pos.y()
             self.moved_dist += math.hypot(dx, dy)
             self.last_pos = QPointF(pos)
             self.last_pet_pos = QPointF(pos)
+
+            # Потянули вверх — берём котика на руки вместо глажки
+            if not self.pet_activated:
+                up = self.press_pos.y() - pos.y()
+                if self.press_on_cat and up >= PICKUP_UP and self.moved_dist >= PICKUP_UP:
+                    self._start_drag(gpos)
+                    event.accept()
+                    return
 
             over = self._is_over_cat(pos)
             if not self.pet_activated and self.moved_dist >= 8.0 and self.press_on_cat and over:
@@ -433,10 +587,19 @@ class CatWidget(QWidget):
                         self.petting = True
                         self.sound.start_purr()
                         self._spawn_heart()
-                elif self.petting:
-                    self.petting = False
-                    self.sound.stop_purr()
-                    self.happy_until = self.t + 0.45
+                else:
+                    if self.petting:
+                        self.petting = False
+                        self.sound.stop_purr()
+                        self.happy_until = self.t + 0.45
+                    # Ушли далеко от места нажатия — значит, котика утаскивают
+                    dist_from_press = math.hypot(
+                        pos.x() - self.press_pos.x(), pos.y() - self.press_pos.y()
+                    )
+                    if self.press_on_cat and dist_from_press >= 26.0:
+                        self._start_drag(gpos)
+            elif self.press_on_cat and not over and self.moved_dist >= 22.0:
+                self._start_drag(gpos)
             event.accept()
             return
         super().mouseMoveEvent(event)
@@ -445,12 +608,19 @@ class CatWidget(QWidget):
         if event.button() == Qt.LeftButton:
             if self.pressed:
                 self.last_pos = QPointF(event.position())
-                self._finish_press(cancelled=False)
+                if self.dragging:
+                    self._end_drag()
+                else:
+                    self._finish_press(cancelled=False)
             event.accept()
             return
         super().mouseReleaseEvent(event)
 
     def _finish_press(self, cancelled: bool) -> None:
+        if self.dragging:
+            # Кнопку отпустили (или захват мыши сорвался) — опускаем котика
+            self._end_drag()
+            return
         if not self.pressed:
             return
         was_pressed = self.pressed
@@ -474,11 +644,151 @@ class CatWidget(QWidget):
             and moved < 8.0
             and elapsed < 0.5
             and not self.jump_active
+            and not self.flip_active
         ):
             self._start_jump(click_pos)
 
+    # ---------------------------------------------------- переноска и сальто
+    def _start_drag(self, gpos: QPointF) -> None:
+        if self.dragging or self.jump_active or self.flip_active:
+            return
+        if self.petting:
+            self.petting = False
+            self.sound.stop_purr()
+        self.happy_until = 0.0
+        # pet_activated=True подавляет клик-прыжок при отпускании
+        self.pet_activated = True
+        self.dragging = True
+        now = time.perf_counter()
+        self.drag_started_at = now
+        self.drag_grab = QPointF(gpos.x() - self.x(), gpos.y() - self.y())
+        self.drag_samples = [(now, gpos.x(), gpos.y())]
+        self.drag_speed = 0.0
+        self.drag_vx = 0.0
+        self.setCursor(Qt.ClosedHandCursor)
+        self.sound.play_mrrp()
+
+    def _update_drag(self, gpos: QPointF) -> None:
+        if not self.dragging:
+            return
+        now = time.perf_counter()
+        # Пауза между движениями — старая история скорости больше не актуальна
+        if self.drag_samples and now - self.drag_samples[-1][0] > 0.06:
+            self.drag_samples = []
+        self.drag_samples.append((now, gpos.x(), gpos.y()))
+        # Окно 60 мс: по нему считаем скорость и ловим резкий рывок
+        while len(self.drag_samples) > 2 and now - self.drag_samples[0][0] > 0.06:
+            self.drag_samples.pop(0)
+
+        win_speed = 0.0
+        if len(self.drag_samples) >= 2:
+            t0, x0, y0 = self.drag_samples[0]
+            dt = now - t0
+            if dt > 0.004:
+                self.drag_vx = (gpos.x() - x0) / dt
+                win_speed = math.hypot(gpos.x() - x0, gpos.y() - y0) / dt
+        # Мгновенная скорость между соседними событиями ловит короткий резкий рывок
+        inst_speed = 0.0
+        if len(self.drag_samples) >= 2:
+            t1, x1, y1 = self.drag_samples[-2]
+            dt1 = now - t1
+            if dt1 > 0.001:
+                inst_speed = math.hypot(gpos.x() - x1, gpos.y() - y1) / dt1
+        self.drag_speed = max(win_speed, inst_speed)
+
+        avail = self._avail_geometry(gpos)
+        nx = gpos.x() - self.drag_grab.x()
+        ny = gpos.y() - self.drag_grab.y()
+        nx = max(float(avail.left()), min(float(avail.right() - self.width() + 1), nx))
+        ny = max(float(avail.top()), min(float(avail.bottom() - self.height() + 1), ny))
+        self.move(int(round(nx)), int(round(ny)))
+
+        # Резкий рывок мышью — котик выскальзывает и падает с сальто
+        if now - self.drag_started_at >= 0.08 and self.drag_speed >= SLIP_SPEED:
+            self._slip_from_drag()
+
+    def _slip_from_drag(self) -> None:
+        if not self.dragging:
+            return
+        self.dragging = False
+        self.pressed = False
+        self.pet_activated = False
+        self.setCursor(Qt.PointingHandCursor)
+        drift = max(-120.0, min(120.0, self.drag_vx * 0.10))
+        self._start_fall(spin=True, noisy=True, drift=drift)
+
+    def _end_drag(self) -> None:
+        if not self.dragging:
+            self.pressed = False
+            self.pet_activated = False
+            return
+        self.dragging = False
+        self.pressed = False
+        self.pet_activated = False
+        self.setCursor(Qt.PointingHandCursor)
+
+        avail = self._avail_geometry(None)
+        floor_y = float(avail.bottom() - self.height() + 1)
+        height = floor_y - float(self.y())
+        if height >= FLIP_MIN_HEIGHT:
+            drift = max(-110.0, min(110.0, self.drag_vx * 0.08))
+            self._start_fall(spin=True, noisy=True, drift=drift)
+        else:
+            self._start_fall(spin=False, noisy=False, drift=0.0)
+
+    def _start_fall(self, *, spin: bool, noisy: bool, drift: float = 0.0) -> None:
+        if self.jump_active or self.flip_active:
+            return
+        if self.petting:
+            self.petting = False
+            self.sound.stop_purr()
+        self.happy_until = 0.0
+
+        avail = self._avail_geometry(None)
+        sx = float(self.x())
+        sy = float(self.y())
+
+        def clamp_x(v: float) -> float:
+            return max(float(avail.left()), min(float(avail.right() - self.width() + 1), v))
+
+        tx = clamp_x(sx + drift)
+        ty = float(avail.bottom() - self.height() + 1)
+        height = max(0.0, ty - sy)
+
+        if height < 0.5:
+            self.move(int(round(tx)), int(round(ty)))
+            self.landed_at = self.t
+            self._spawn_landing_puffs()
+            self.position_settled.emit()
+            return
+
+        if noisy:
+            self.sound.play_meow()
+
+        dur = max(0.28, min(0.95, 0.26 + height / 1500.0))
+        direction = -1.0 if drift >= 0.0 else 1.0
+        if abs(drift) < 1e-6:
+            direction = -1.0 if self.drag_vx >= 0.0 else 1.0
+
+        self.hearts.clear()
+        self.heart_accum = 0.0
+        self.flip = {
+            "sx": sx,
+            "sy": sy,
+            "tx": tx,
+            "ty": ty,
+            "t": 0.0,
+            "dur": dur,
+            "spin": direction * 360.0 if spin else 0.0,
+        }
+        self.flip_active = True
+        self.flip_progress = 0.0
+        self.flip_angle = 0.0
+        self.landed_at = -10.0
+        self.startle = max(self.startle, 0.6)
+
     def _start_jump(self, click_local: QPointF) -> None:
-        if self.jump_active:
+        if self.jump_active or self.flip_active:
             return
         self.petting = False
         self.sound.stop_purr()
@@ -491,8 +801,7 @@ class CatWidget(QWidget):
         if abs(dx) < 8.0:
             prefer_dir = random.choice((-1, 1))
 
-        screen = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
-        avail = screen.availableGeometry() if screen is not None else self.screen().availableGeometry()
+        avail = self._avail_geometry(None)
 
         sx = float(self.x())
         sy = float(self.y())
