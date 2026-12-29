@@ -1,7 +1,7 @@
 # Как выпускать релизы DesktopCat
 
 В проекте используется [Semantic Versioning](https://semver.org/lang/ru/):
-`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.1.0`, `v1.3.0`.
+`MAJOR.MINOR.PATCH` — например, `v1.0.0`, `v1.1.0`, `v1.4.0`.
 
 ## Что лежит в релизе
 
@@ -17,7 +17,7 @@
    - `main.py` → `APP_VERSION = "X.Y.Z"`;
    - `version_info.txt` → `filevers`, `prodvers`, `FileVersion`, `ProductVersion`;
    - `android/AndroidManifest.xml` → `android:versionName="X.Y.Z"`, `android:versionCode`
-     (схема `1XXYY`: 1.2.0 → `10200`, 1.3.0 → `10300`);
+     (схема `1XXYY`: 1.2.0 → `10200`, 1.3.0 → `10300`, 1.4.0 → `10400`);
    - `CHANGELOG.md` → добавьте раздел `## [X.Y.Z] — YYYY-MM-DD`.
 2. Проверьте, что ассеты актуальны (`assets/`), при необходимости:
    ```bat
@@ -60,15 +60,15 @@ New-Item -ItemType Directory -Force release | Out-Null
 Copy-Item DesktopCat.exe release\DesktopCat.exe -Force
 Copy-Item README.md, LICENSE release\ -Force
 Compress-Archive -Path release\DesktopCat.exe, release\README.md, release\LICENSE `
-    -DestinationPath release\DesktopCat-v1.3.0-win64.zip -Force
+    -DestinationPath release\DesktopCat-v1.4.0-win64.zip -Force
 
 $exeHash = (Get-FileHash release\DesktopCat.exe -Algorithm SHA256).Hash.ToLower()
-$zipHash = (Get-FileHash release\DesktopCat-v1.3.0-win64.zip -Algorithm SHA256).Hash.ToLower()
-$apkHash = (Get-FileHash release\DesktopCat-v1.3.0.apk -Algorithm SHA256).Hash.ToLower()
+$zipHash = (Get-FileHash release\DesktopCat-v1.4.0-win64.zip -Algorithm SHA256).Hash.ToLower()
+$apkHash = (Get-FileHash release\DesktopCat-v1.4.0.apk -Algorithm SHA256).Hash.ToLower()
 @(
     "DesktopCat.exe  $exeHash",
-    "DesktopCat-v1.3.0-win64.zip  $zipHash",
-    "DesktopCat-v1.3.0.apk  $apkHash"
+    "DesktopCat-v1.4.0-win64.zip  $zipHash",
+    "DesktopCat-v1.4.0.apk  $apkHash"
 ) | Set-Content release\SHA256SUMS.txt -Encoding ascii
 
 # 3. Проверка авторизации (один раз)
@@ -77,44 +77,46 @@ gh auth status
 gh auth login
 
 # 4. Тег и релиз
-git tag v1.3.0
-git push origin v1.3.0
-gh release create v1.3.0 `
+git tag v1.4.0
+git push origin v1.4.0
+gh release create v1.4.0 `
     release\DesktopCat.exe `
-    release\DesktopCat-v1.3.0-win64.zip `
-    release\DesktopCat-v1.3.0.apk `
+    release\DesktopCat-v1.4.0-win64.zip `
+    release\DesktopCat-v1.4.0.apk `
     release\SHA256SUMS.txt `
-    --title "DesktopCat v1.3.0" `
+    --title "DesktopCat v1.4.0" `
     --notes-file release\RELEASE_NOTES.md
 ```
 
-Загрузка `DesktopCat.exe` (~37 МБ) и других файлов на GitHub может занять несколько минут —
+Загрузка `DesktopCat.exe` (~49 МБ) и других файлов на GitHub может занять несколько минут —
 это нормально, `gh release create` не завершится, пока все файлы не загрузятся. Пока идёт
 загрузка, релиз виден как черновик; после завершения он публикуется автоматически.
 
 Пример `release/RELEASE_NOTES.md`:
 
 ```markdown
-## DesktopCat v1.3.0 — котик танцует под музыку
+## DesktopCat v1.4.0 — котик красивее и звучит как ASMR
 
 ### Что нового
-- **Танец под музыку на Windows:** когда на компьютере играет музыка, котик
-  пританцовывает в такт — покачивается, подпрыгивает на удар, виляет хвостом,
-  жмурится, а вокруг взлетают нотки. Звук берётся из системного вывода (WASAPI
-  loopback), микрофон не нужен. Танец включается/выключается в настройках, в меню
-  в трее и в контекстном меню котика.
-- **Танец под музыку на планшете (Android 10+):** та же галочка в настройках. Android
-  один раз спросит разрешение на запись звука и захват; после подтверждения котик
-  танцует под музыку из любых приложений.
-- Глажка, прыжок, переноска с сальто, 6 раскрасок, отключение звука — как раньше.
+- **Новая отрисовка котика (Windows и Android):** мягкие градиенты на ушах, глазах,
+  теле, голове, хвосте и колокольчике, объёмные блики и искорка в глазах, пушистые
+  щёчки и кончик хвоста, розовые подушечки на лапках, многослойная тень.
+- **Больше живой анимации:** двойное моргание, независимые подёргивания ушей, наклон
+  головы к курсору или пальцу, колыхание усов, «месение» лапок при глажке, дрожь
+  мурчания, звёздочки-искорки при радости, танце и приземлении.
+- **Мягкие ASMR-звуки:** тёплое мурчание с бесшовным циклом на 4 секунды, мягкие
+  «мяу» и «мррр» — с плавной атакой, дыханием, лёгкой реверберацией и срезом высоких
+  частот. Те же звуки в Android-версии.
+- Глажка, прыжок, переноска с сальто, танец под музыку, 6 раскрасок, отключение звука —
+  как раньше.
 
 ### Установка на Windows
-1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.3.0-win64.zip`).
+1. Скачайте `DesktopCat.exe` (или архив `DesktopCat-v1.4.0-win64.zip`).
 2. Запустите файл — установка и Python не нужны.
 3. При предупреждении SmartScreen: «Подробнее» → «Выполнить в любом случае».
 
 ### Установка на планшет (Android 7.0+, танец — Android 10+)
-1. Скачайте `DesktopCat-v1.3.0.apk` на планшет и откройте файл.
+1. Скачайте `DesktopCat-v1.4.0.apk` на планшет и откройте файл.
 2. Разрешите установку из этого источника, если Android спросит.
 3. Нажмите «Установить» и запустите DesktopCat.
 4. Для танца под музыку: шестерёнка → «Танцевать под музыку на устройстве» → разрешите
@@ -163,19 +165,19 @@ git push origin vX.Y.Z
 Создать черновик:
 
 ```bat
-gh release create v1.3.0 --draft --title "DesktopCat v1.3.0" --notes-file release\RELEASE_NOTES.md
+gh release create v1.4.0 --draft --title "DesktopCat v1.4.0" --notes-file release\RELEASE_NOTES.md
 ```
 
 Добавить файлы в существующий релиз:
 
 ```bat
-gh release upload v1.3.0 release\DesktopCat.exe release\DesktopCat-v1.3.0-win64.zip release\DesktopCat-v1.3.0.apk release\SHA256SUMS.txt --clobber
+gh release upload v1.4.0 release\DesktopCat.exe release\DesktopCat-v1.4.0-win64.zip release\DesktopCat-v1.4.0.apk release\SHA256SUMS.txt --clobber
 ```
 
 Опубликовать черновик:
 
 ```bat
-gh release edit v1.3.0 --draft=false
+gh release edit v1.4.0 --draft=false
 ```
 
 ## Чек-лист перед публикацией

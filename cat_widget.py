@@ -97,11 +97,18 @@ class CatWidget(QWidget):
         self.tail_angle = 0.0
         self.last_pet_pos = QPointF(130, 140)
 
-        # Сон/моргание/уши
+        # Сон/моргание/уши (уши дёргаются независимо, иногда моргает дважды)
         self.next_blink = 1.8
         self.blink_start = -10.0
-        self.next_twitch = 3.0
-        self.twitch_start = -10.0
+        self.blink_queue = 0
+        self.next_twitch_l = 2.2
+        self.twitch_l_start = -10.0
+        self.next_twitch_r = 3.8
+        self.twitch_r_start = -10.0
+        self.head_tilt = 0.0
+        self.purr = 0.0
+        self.next_idle_sparkle = 2.4
+        self.sparkles: list[dict] = []
 
         # Нажатие/глажка/клик
         self.pressed = False
@@ -256,6 +263,27 @@ class CatWidget(QWidget):
                     }
                 )
 
+    def _spawn_sparkles(self, count: int, x: float | None = None, y: float | None = None,
+                        spread: float = 44.0) -> None:
+        for _ in range(count):
+            if len(self.sparkles) >= 28:
+                break
+            sx = (130.0 + random.uniform(-spread, spread)) if x is None else (x + random.uniform(-spread, spread) * 0.5)
+            sy = (random.uniform(86.0, 190.0)) if y is None else (y + random.uniform(-spread, spread) * 0.5)
+            self.sparkles.append(
+                {
+                    "x": sx,
+                    "y": sy,
+                    "vx": random.uniform(-16.0, 16.0),
+                    "vy": random.uniform(-34.0, -10.0),
+                    "size": random.uniform(3.2, 6.8),
+                    "phase": random.uniform(0.0, math.tau),
+                    "age": 0.0,
+                    "life": random.uniform(0.55, 1.05),
+                    "color": random.choice(["#FFE7A8", "#FFD1E0", "#FFF4C2", "#E9D5FF", "#FFFFFF"]),
+                }
+            )
+
     def _spawn_note(self) -> None:
         side = random.choice((-1, 1))
         self.notes.append(
@@ -296,6 +324,13 @@ class CatWidget(QWidget):
             f["r"] += 10.0 * dt
         self.puffs = [f for f in self.puffs if f["age"] < f["life"]]
 
+        for sp in self.sparkles:
+            sp["age"] += dt
+            sp["x"] += (sp["vx"] + math.sin(sp["age"] * 6.0 + sp["phase"]) * 10.0) * dt
+            sp["y"] += sp["vy"] * dt
+            sp["vy"] *= (1.0 - 1.1 * dt)
+        self.sparkles = [sp for sp in self.sparkles if sp["age"] < sp["life"]]
+
     # ------------------------------------------------------------- animation
     def _tick(self) -> None:
         now = time.perf_counter()
@@ -327,6 +362,7 @@ class CatWidget(QWidget):
                 self.jump_progress = 0.0
                 self.landed_at = self.t
                 self._spawn_landing_puffs()
+                self._spawn_sparkles(5, y=212.0, spread=52.0)
                 self.position_settled.emit()
 
         # Сальто и падение вниз после переноски
@@ -348,6 +384,7 @@ class CatWidget(QWidget):
                 self.flip_angle = 0.0
                 self.landed_at = self.t
                 self._spawn_landing_puffs()
+                self._spawn_sparkles(6, y=212.0, spread=54.0)
                 self.position_settled.emit()
 
         # Плавное появление/исчезновение «висячих» лапок
@@ -374,6 +411,8 @@ class CatWidget(QWidget):
                     ):
                         self._last_note_at = now_perf
                         self._spawn_note()
+                    if random.random() < 0.55:
+                        self._spawn_sparkles(1, spread=66.0)
             music_active = (now_perf - last_beat) < 1.15
         target_dance = 1.0 if (self.dance_enabled and music_active and not busy) else 0.0
         if self.dance_enabled:
@@ -422,13 +461,40 @@ class CatWidget(QWidget):
 
         self._update_particles(dt)
 
-        # Моргание и подёргивание ухом
+        # Моргание (иногда двойное) и независимые подёргивания ушей
         if self.t >= self.next_blink:
             self.blink_start = self.t
             self.next_blink = self.t + random.uniform(2.0, 5.5)
-        if self.t >= self.next_twitch:
-            self.twitch_start = self.t
-            self.next_twitch = self.t + random.uniform(2.5, 6.5)
+            if random.random() < 0.28:
+                self.blink_queue = 1
+        if self.blink_queue > 0 and self.t >= self.blink_start + 0.40:
+            self.blink_queue = 0
+        if self.t >= self.next_twitch_l:
+            self.twitch_l_start = self.t
+            self.next_twitch_l = self.t + random.uniform(1.8, 5.8)
+        if self.t >= self.next_twitch_r:
+            self.twitch_r_start = self.t
+            self.next_twitch_r = self.t + random.uniform(1.8, 5.8)
+
+        # Лёгкий наклон головы к курсору — котик как будто следит за ним
+        if not busy:
+            cursor_local = self.mapFromGlobal(QCursor.pos())
+            target_head_tilt = max(-7.5, min(7.5, (cursor_local.x() - 130.0) / 15.0))
+            self.head_tilt += (target_head_tilt - self.head_tilt) * min(1.0, dt * 6.0)
+        else:
+            self.head_tilt += (0.0 - self.head_tilt) * min(1.0, dt * 10.0)
+
+        # Мурчание: мягко нарастает при глажке и тает после неё
+        target_purr = 1.0 if self.petting else 0.0
+        self.purr += (target_purr - self.purr) * min(1.0, dt * (6.0 if self.petting else 2.6))
+        if self.purr < 0.005 and not self.petting:
+            self.purr = 0.0
+
+        # Редкие искорки-звёздочки, когда котику хорошо
+        if self.t >= self.next_idle_sparkle:
+            self.next_idle_sparkle = self.t + random.uniform(2.2, 4.8)
+            if self.happy > 0.5 or self.dance > 0.4 or self.petting:
+                self._spawn_sparkles(random.randint(1, 2), spread=60.0)
 
         self.update()
 
@@ -441,21 +507,29 @@ class CatWidget(QWidget):
         busy = self.jump_active or self.flip_active or self.dragging
         blink = 1.0
         if not busy and self.happy < 0.45:
-            bp = (t - self.blink_start) / 0.14
-            if 0.0 <= bp <= 1.0:
-                blink = max(0.0, 1.0 - math.sin(math.pi * bp))
+            for offset in ((0.0, 0.26) if self.blink_queue > 0 else (0.0,)):
+                bp = (t - self.blink_start - offset) / 0.14
+                if 0.0 <= bp <= 1.0:
+                    blink = min(blink, max(0.0, 1.0 - math.sin(math.pi * bp)))
 
-        ear_twitch = 0.0
-        tp = (t - self.twitch_start) / 0.24
+        ear_twitch_l = 0.0
+        tp = (t - self.twitch_l_start) / 0.24
         if 0.0 <= tp <= 1.0:
-            ear_twitch = 9.0 * math.sin(tp * math.pi) * math.sin(tp * math.pi * 3.0)
+            ear_twitch_l = 10.0 * math.sin(tp * math.pi) * math.sin(tp * math.pi * 3.0)
+        ear_twitch_r = 0.0
+        tp = (t - self.twitch_r_start) / 0.24
+        if 0.0 <= tp <= 1.0:
+            ear_twitch_r = 10.0 * math.sin(tp * math.pi) * math.sin(tp * math.pi * 3.0)
 
         breath = math.sin(t * 2.2)
         squash_x = 1.0 + 0.004 * breath
         squash_y = 1.0 + 0.014 * breath
         head_bob = 1.4 * math.sin(t * 2.2 - 0.5)
-        tilt = 0.0
+        tilt = math.sin(t * 1.25) * 0.9 * (1.0 - 0.5 * min(1.0, self.happy))
         air = 0.0
+        purr_now = min(1.0, self.purr)
+        paw_knead = purr_now if self.petting else 0.0
+        whisker_sway = 1.2 * math.sin(t * 1.9) + (0.0 if busy else 0.0)
 
         # Котик висит на руках: вытягивается и тихонько покачивается
         if self.dangle > 0.01:
@@ -528,7 +602,9 @@ class CatWidget(QWidget):
             happy=self.happy,
             startle=self.startle,
             tail_angle=self.tail_angle,
-            ear_twitch=ear_twitch,
+            ear_twitch=0.0,
+            ear_twitch_left=ear_twitch_l,
+            ear_twitch_right=-ear_twitch_r,
             pupil_dx=pupil_dx,
             pupil_dy=pupil_dy,
             squash_x=squash_x,
@@ -538,6 +614,10 @@ class CatWidget(QWidget):
             head_bob=head_bob,
             dangle=self.dangle,
             draw_shadow=not (self.dragging or self.flip_active or self.dangle > 0.05),
+            head_tilt=self.head_tilt,
+            whisker_sway=whisker_sway,
+            paw_knead=paw_knead,
+            purr=purr_now,
         )
         p.restore()
 
@@ -571,6 +651,32 @@ class CatWidget(QWidget):
             pop = 0.65 + 0.35 * min(1.0, h["age"] / 0.16)
             rot = math.sin(h["age"] * 4.5 + h["phase"]) * 14.0
             self._draw_heart(p, h["x"], h["y"], h["size"] * pop, rot, QColor(h["color"]), alpha)
+
+        # Искринки-звёздочки: мягкое сияние при радости, танце и приземлении
+        for sp in self.sparkles:
+            k = sp["age"] / sp["life"]
+            fade = min(1.0, sp["age"] / 0.10) * (1.0 - k) ** 1.2
+            if fade <= 0.0:
+                continue
+            twinkle = 0.55 + 0.45 * math.sin(sp["age"] * 9.0 + sp["phase"])
+            size = sp["size"] * (0.55 + 0.45 * twinkle)
+            alpha = int(235 * fade * (0.55 + 0.45 * twinkle))
+            col = QColor(sp["color"])
+            col.setAlpha(alpha)
+            glow = QColor(sp["color"])
+            glow.setAlpha(int(alpha * 0.28))
+            cx0, cy0 = sp["x"], sp["y"]
+            p.setPen(Qt.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(QPointF(cx0, cy0), size * 1.7, size * 1.7)
+            p.setBrush(col)
+            star = QPainterPath()
+            star.moveTo(cx0, cy0 - size)
+            star.quadTo(cx0 + size * 0.18, cy0 - size * 0.18, cx0 + size, cy0)
+            star.quadTo(cx0 + size * 0.18, cy0 + size * 0.18, cx0, cy0 + size)
+            star.quadTo(cx0 - size * 0.18, cy0 + size * 0.18, cx0 - size, cy0)
+            star.quadTo(cx0 - size * 0.18, cy0 - size * 0.18, cx0, cy0 - size)
+            p.drawPath(star)
 
         # Нотки, летящие вверх в такт музыке (векторные, без шрифтов)
         for n in self.notes:

@@ -12,12 +12,12 @@
 </p>
 
 Милый котик, который живёт поверх всех окон на рабочем столе Windows. Его можно гладить —
-он мурчит, жмурится и пускает сердечки. А если стукнуть — испугается, мяукнет и отпрыгнет.
-Котика можно взять на руки: он испуганно свесит лапки, а если отпустить повыше — сделает
-сальто и вернётся вниз. А ещё он умеет танцевать под музыку, которая играет на компьютере.
-Раскраску и звук можно менять в настройках.
+он мурчит, жмурится, пускает сердечки и звёздочки-искорки. А если стукнуть — испугается,
+мяукнет и отпрыгнет. Котика можно взять на руки: он испуганно свесит лапки с розовыми
+подушечками, а если отпустить повыше — сделает сальто и вернётся вниз. А ещё он умеет
+танцевать под музыку, которая играет на компьютере. Раскраску и звук можно менять в настройках.
 
-Есть и **версия для планшетов на Android** (`DesktopCat-v1.3.0.apk`): тот же котик на весь
+Есть и **версия для планшетов на Android** (`DesktopCat-v1.4.0.apk`): тот же котик на весь
 экран, которым управляют пальцем — подробности в разделе [Планшет (Android)](#планшет-android-котик-для-пальца).
 
 <p align="center">
@@ -27,31 +27,38 @@
 ## Возможности
 
 - **Глажка** — зажмите левую кнопку мыши на котике и двигайте мышью по нему:
-  котик зажмурится, зарумянится, вокруг полетят сердечки, зазвучит мурчание.
-- **Испуг и прыжок** — короткий клик по котику: он испугается, мяукнет и отпрыгнет
-  в сторону от курсора по дуге, приземлится с облачком пыли.
+  котик зажмурится, зарумянится, начнёт тихонько «месить» лапками, задрожит от
+  мурчания, вокруг полетят сердечки и искорки, зазвучит мягкое ASMR-мурчание.
+- **Испуг и прыжок** — короткий клик по котику: он испугается (уши прижмутся, глаза
+  широко откроются), мяукнет и отпрыгнет в сторону от курсора по дуге, приземлится с
+  облачком пыли и звёздочками.
 - **Переноска на руках** — зажмите ЛКМ на котике и потяните вверх (или уведите мышь
-  с котика): он испугается, вытянется, а лапки и хвост свесятся и будут болтаться.
-  Котик тянется за курсором, пока вы держите кнопку.
+  с котика): он испугается, вытянется, а лапки с розовыми подушечками и хвост
+  свесятся и будут болтаться. Котик тянется за курсором, пока вы держите кнопку.
 - **Сальто и возвращение вниз** — отпустите котика высоко над полом: он сделает
-  сальто (переворот на 360°), мяукнет и упадёт вниз, приземлившись с облачком пыли.
-  Если отпустить внизу — просто останется на новом месте.
+  сальто (переворот на 360°), мяукнет и упадёт вниз, приземлившись с облачком пыли и
+  искорками. Если отпустить внизу — просто останется на новом месте.
 - **Резкий рывок** — если во время переноски резко дёрнуть мышью, котик выскользнет
   и закрутится в сальто до самого низа.
 - **Танец под музыку** — когда на компьютере играет музыка, котик пританцовывает
   в такт: покачивается, подпрыгивает на удар, двигает головой и хвостом, жмурится
-  от удовольствия, а вокруг взлетают нотки. Танец можно выключить в настройках
+  от удовольствия, а вокруг взлетают нотки и искорки. Танец можно выключить в настройках
   или в меню.
 - **6 раскрасок** — рыжий, серый, чёрный, белый, сиамский, трёхцветный.
-- **Очень мягкие звуки** — тихое тёплое мурчание, три мягких варианта «мяу» и короткое
-  «мррр» при взятии на руки; звук можно полностью отключить.
-- **Планшет (Android)** — отдельное приложение `DesktopCat-v1.3.0.apk` с управлением
+- **Мягкие ASMR-звуки** — тёплое мурчание с бархатной атакой и лёгким «подушечным»
+  дыханием (бесшовный цикл 4 с), три мягких варианта «мяу» и короткое «мррр» при
+  взятии на руки; высокие частоты срезаны, звук можно полностью отключить. Те же
+  файлы использует Android-версия.
+- **Планшет (Android)** — отдельное приложение `DesktopCat-v1.4.0.apk` с управлением
   пальцем: глажка, тап-прыжок, переноска, сальто и резкий свайп.
 - **Танец под музыку** — когда на компьютере или планшете играет музыка, котик
   пританцовывает в такт: покачивается, подпрыгивает на удар, жмурится, а вокруг
-  взлетают нотки.
-- **Живая анимация** — дыхание, моргание, подёргивание ухом, виляние хвостом,
-  зрачки следят за курсором (а на весу — испуганно бегают).
+  взлетают нотки и искорки.
+- **Живая анимация** — объёмная градиентная отрисовка с бликами в глазах, пушистыми
+  щёчками и подушечками лапок; дыхание, двойное моргание, независимые подёргивания
+  ушей, наклон головы к курсору или пальцу, колыхание усов, виляние хвостом,
+  «месение» лапок при глажке, дрожь мурчания и звёздочки-искры; зрачки следят за
+  курсором (а на весу — испуганно бегают).
 - **Удобное управление** — правый клик по котику и иконка в системном трее.
 - **Автосохранение** — выбранная раскраска, звук, танец и позиция котика запоминаются.
 - **Портативность** — один `DesktopCat.exe`, установка и Python не требуются.
@@ -64,9 +71,9 @@
    **[github.com/kotikbai-maker/DesktopCat/releases/latest](https://github.com/kotikbai-maker/DesktopCat/releases/latest)**
 2. Скачайте один из файлов:
    - **`DesktopCat.exe`** — просто запустить, ничего больше не нужно;
-   - или **`DesktopCat-v1.3.0-win64.zip`** — архив с `DesktopCat.exe`, `README.md` и `LICENSE`
+   - или **`DesktopCat-v1.4.0-win64.zip`** — архив с `DesktopCat.exe`, `README.md` и `LICENSE`
      (удобно, если хочется держать всё в одной папке);
-   - для планшета скачайте **`DesktopCat-v1.3.0.apk`** — см. [Планшет (Android)](#планшет-android-котик-для-пальца).
+   - для планшета скачайте **`DesktopCat-v1.4.0.apk`** — см. [Планшет (Android)](#планшет-android-котик-для-пальца).
 3. Запустите `DesktopCat.exe` двойным кликом.
 4. Котик появится в правом нижнем углу экрана, рядом с часами — иконка в трее.
 5. Готово! Настройки и позиция сохранятся автоматически.
@@ -121,7 +128,7 @@ Get-Content .\SHA256SUMS.txt
 
 1. На планшете откройте страницу релизов
    **[github.com/kotikbai-maker/DesktopCat/releases/latest](https://github.com/kotikbai-maker/DesktopCat/releases/latest)**
-   и скачайте **`DesktopCat-v1.3.0.apk`**.
+   и скачайте **`DesktopCat-v1.4.0.apk`**.
 2. Откройте скачанный файл (уведомление о загрузке или «Файлы» → «Загрузки»).
 3. Если Android спросит «Установка неизвестных приложений» / «Разрешить установку из
    этого источника» — включите разрешение для браузера или файлового менеджера и
@@ -155,12 +162,14 @@ Get-Content .\SHA256SUMS.txt
 - **Танец под музыку** на планшете включается галочкой в настройках. Android один раз
   спросит разрешение на запись звука и покажет системное окно подтверждения захвата
   («Начать»). После этого в шторке уведомлений появляется уведомление «Котик слушает
-  музыку и танцует в такт», а котик покачивается, подпрыгивает на удар и пускает нотки,
-  когда в любом приложении играет музыка. Нужен Android 10 или новее. Чтобы выключить,
-  снимите галочку в настройках или остановите приложение. Пока музыка молчит, котик
-  спокойно сидит.
-- Звуки те же мягкие: мурчание, три «мяу» и «мррр»; громкость регулируется кнопками
-  громкости планшета.
+  музыку и танцует в такт», а котик покачивается, подпрыгивает на удар и пускает нотки
+  и искорки, когда в любом приложении играет музыка. Нужен Android 10 или новее. Чтобы
+  выключить, снимите галочку в настройках или остановите приложение. Пока музыка молчит,
+  котик спокойно сидит.
+- Анимация и звуки на планшете те же, что на Windows: градиентная отрисовка, двойное
+  моргание, независимые ушки, наклон головы к пальцу, «месение» лапок при глажке,
+  искорки и мягкие ASMR-звуки (мурчание, три «мяу» и «мррр»); громкость регулируется
+  кнопками громкости планшета.
 
 ### Сборка APK из исходников
 
@@ -173,14 +182,14 @@ build_apk.bat
 
 Скрипт `android/build_apk.ps1` собирает всё по шагам: `aapt2 compile` → `aapt2 link` →
 `javac` (Java 8) → `d8` → упаковка `classes.dex` → `zipalign` → подпись `apksigner`.
-Готовый файл появится в `release\DesktopCat-v1.3.0.apk`.
+Готовый файл появится в `release\DesktopCat-v1.4.0.apk`.
 
 - SDK ищется в `ANDROID_HOME`, `ANDROID_SDK_ROOT` или `%LOCALAPPDATA%\Android\Sdk`.
 - Сборка идёт во временном ASCII-каталоге `%LOCALAPPDATA%\DesktopCatAndroid` (aapt2 не
   любит кириллицу в путях), ключ подписи создаётся один раз в
   `%USERPROFILE%\.android\desktopcat.keystore`. Сохраните этот файл: чтобы обновление
   APK ставилось поверх старого, следующие версии нужно подписывать тем же ключом.
-- Версию и код версии можно задать аргументами: `android\build_apk.ps1 -Version 1.3.0 -VersionCode 10300`.
+- Версию и код версии можно задать аргументами: `android\build_apk.ps1 -Version 1.4.0 -VersionCode 10400`.
 - Звуки для Android лежат в `android/res/raw/` и совпадают с `assets/*.wav`; после
   `python make_assets.py` скопируйте обновлённые WAV туда же.
 
@@ -373,7 +382,7 @@ DesktopCat/
 - `SHA256SUMS.txt` — контрольные суммы SHA-256 для exe, архива и APK;
 - автоматические исходники GitHub (`Source code (zip)` / `tar.gz`).
 
-Текущая версия — **v1.3.0** (см. [CHANGELOG.md](CHANGELOG.md)).
+Текущая версия — **v1.4.0** (см. [CHANGELOG.md](CHANGELOG.md)).
 
 ### Как выпустить новый релиз
 
@@ -382,9 +391,9 @@ DesktopCat/
 3. Соберите архив и контрольные суммы (команды в [docs/RELEASING.md](docs/RELEASING.md)).
 4. Закоммитьте изменения, поставьте тег и опубликуйте релиз через GitHub CLI:
    ```bat
-   git tag v1.3.0
+   git tag v1.4.0
    git push origin main --tags
-   gh release create v1.3.0 release\DesktopCat.exe release\DesktopCat-v1.3.0-win64.zip release\DesktopCat-v1.3.0.apk release\SHA256SUMS.txt --title "DesktopCat v1.3.0" --notes-file release\RELEASE_NOTES.md
+   gh release create v1.4.0 release\DesktopCat.exe release\DesktopCat-v1.4.0-win64.zip release\DesktopCat-v1.4.0.apk release\SHA256SUMS.txt --title "DesktopCat v1.4.0" --notes-file release\RELEASE_NOTES.md
    ```
 
 В `docs/release-workflow.example.yml` лежит готовый шаблон GitHub Actions для автосборки
@@ -421,7 +430,7 @@ DesktopCat/
 На планшете нужен Android 10+ и подтверждение системного окна захвата.
 
 **Как установить котика на планшет?**
-Скачайте `DesktopCat-v1.3.0.apk` со страницы релизов, откройте файл на планшете и
+Скачайте `DesktopCat-v1.4.0.apk` со страницы релизов, откройте файл на планшете и
 разрешите установку из этого источника. Подробно — в разделе
 [Планшет (Android)](#планшет-android-котик-для-пальца).
 
@@ -438,21 +447,25 @@ DesktopCat/
 ## English (short)
 
 **DesktopCat** is a tiny Windows desktop pet: a transparent always-on-top cat drawn with
-Qt/PySide6. Hold left mouse button and move over the cat to pet it — it purrs, closes its eyes
-and shows floating hearts. A quick click makes it startled: it meows and jumps away from the
-cursor. Hold on the cat and pull upwards to pick it up: it looks scared and its paws dangle.
-Release it high above the floor and it does a somersault, falling back down with a puff of dust;
-a sharp mouse jerk makes it slip out of your hands and flip down as well. All sounds (purr,
-soft meows, a little "mrrp" when picked up) can be muted. Six color schemes, tray icon, and
-editable settings. When music plays on your computer, the cat dances to the beat: it
-bounces, sways, wags its tail, looks happy and sends little music notes floating up
-(captured from the system output via WASAPI loopback; can be turned off in settings).
+Qt/PySide6. Hold left mouse button and move over the cat to pet it — it purrs with soft ASMR
+sound, kneads its paws, closes its eyes and shows floating hearts and sparkles. A quick click
+makes it startled: it meows and jumps away from the cursor. Hold on the cat and pull upwards
+to pick it up: it looks scared and its paws with pink pads dangle. Release it high above the
+floor and it does a somersault, falling back down with a puff of dust and sparkles; a sharp
+mouse jerk makes it slip out of your hands and flip down as well. All sounds (a 4-second
+seamless purr, soft meows, a little "mrrp" when picked up) are warm and mellow with high
+frequencies rolled off, and can be muted. Six color schemes with gradient shading, glossy eye
+highlights, fluffy cheeks, double blinks, independent ear twitches, head tilt toward the
+cursor, whisker sway, tray icon, and editable settings. When music plays on your computer,
+the cat dances to the beat: it bounces, sways, wags its tail, looks happy and sends little
+music notes and sparkles floating up (captured from the system output via WASAPI loopback;
+can be turned off in settings).
 
 **Install:** download `DesktopCat.exe` from the
 [latest release](https://github.com/kotikbai-maker/DesktopCat/releases/latest) and run it
 (Windows 10/11 x64, no Python required).
 
-**Android tablet app:** download `DesktopCat-v1.3.0.apk` from the same release and install
+**Android tablet app:** download `DesktopCat-v1.4.0.apk` from the same release and install
 it on Android 7.0+ (allow installation from unknown sources). Control with one finger:
 stroke the cat to pet it, tap to make it jump, press and pull upwards to pick it up
 (scared face, dangling paws), release high for a somersault back down, jerk the finger

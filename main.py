@@ -46,7 +46,7 @@ from palettes import DEFAULT_PALETTE, PALETTES
 from sound import SoundPlayer, assets_dir
 
 APP_NAME = "DesktopCat"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 CONFIG_DIR = Path(os.getenv("APPDATA", str(Path.home()))) / APP_NAME
 CONFIG_FILE = CONFIG_DIR / "config.json"
 

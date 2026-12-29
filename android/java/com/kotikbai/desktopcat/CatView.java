@@ -65,8 +65,14 @@ public final class CatView extends View {
     private float tailAngle = 0f;
     private float nextBlink = 1.8f;
     private float blinkStart = -10f;
-    private float nextTwitch = 3.0f;
-    private float twitchStart = -10f;
+    private int blinkQueue = 0;
+    private float nextTwitchL = 2.2f;
+    private float twitchLStart = -10f;
+    private float nextTwitchR = 3.8f;
+    private float twitchRStart = -10f;
+    private float headTilt = 0f;
+    private float purr = 0f;
+    private float nextIdleSparkle = 2.4f;
     private float landedAt = -10f;
 
     // Нажатие/глажка/клик
@@ -108,8 +114,13 @@ public final class CatView extends View {
     private static final class Puff {
         float x, y, vx, vy, r, age, life;
     }
+    private static final class Sparkle {
+        float x, y, vx, vy, size, phase, age, life;
+        int color;
+    }
     private final List<Heart> hearts = new ArrayList<>();
     private final List<Puff> puffs = new ArrayList<>();
+    private final List<Sparkle> sparkles = new ArrayList<>();
     private float heartAccum = 0f;
 
     // Танец под музыку (состояние приходит из MusicService через BeatBus)
@@ -298,6 +309,7 @@ public final class CatView extends View {
                 jumpProgress = 0f;
                 landedAt = t;
                 spawnLandingPuffs();
+                spawnSparkles(5, null, 212f, 52f);
             }
         }
 
@@ -316,6 +328,7 @@ public final class CatView extends View {
                 flipAngle = 0f;
                 landedAt = t;
                 spawnLandingPuffs();
+                spawnSparkles(6, null, 212f, 54f);
             }
         }
 
@@ -339,6 +352,9 @@ public final class CatView extends View {
                     if (t - lastNoteAt >= 0.22f && notes.size() < 10 && rnd.nextFloat() < 0.8f) {
                         lastNoteAt = t;
                         spawnNote();
+                    }
+                    if (rnd.nextFloat() < 0.55f) {
+                        spawnSparkles(1, null, null, 66f);
                     }
                 }
             }
@@ -391,13 +407,42 @@ public final class CatView extends View {
 
         updateParticles(dt);
 
+        // Моргание (иногда двойное) и независимые подёргивания ушей
         if (t >= nextBlink) {
             blinkStart = t;
             nextBlink = t + 2.0f + rnd.nextFloat() * 3.5f;
+            if (rnd.nextFloat() < 0.28f) blinkQueue = 1;
         }
-        if (t >= nextTwitch) {
-            twitchStart = t;
-            nextTwitch = t + 2.5f + rnd.nextFloat() * 4.0f;
+        if (blinkQueue > 0 && t >= blinkStart + 0.40f) blinkQueue = 0;
+        if (t >= nextTwitchL) {
+            twitchLStart = t;
+            nextTwitchL = t + 1.8f + rnd.nextFloat() * 4.0f;
+        }
+        if (t >= nextTwitchR) {
+            twitchRStart = t;
+            nextTwitchR = t + 1.8f + rnd.nextFloat() * 4.0f;
+        }
+
+        // Лёгкий наклон головы к месту последнего касания
+        if (!busy && (t - lastTouchTime) < 4.0f) {
+            float lx = (lastSx - catX) / scale;
+            float targetTilt = Math.max(-7.5f, Math.min(7.5f, (lx - 130f) / 15f));
+            headTilt += (targetTilt - headTilt) * Math.min(1f, dt * 6f);
+        } else {
+            headTilt += (0f - headTilt) * Math.min(1f, dt * 7f);
+        }
+
+        // Мурчание: мягко нарастает при глажке и тает после неё
+        float targetPurr = petting ? 1f : 0f;
+        purr += (targetPurr - purr) * Math.min(1f, dt * (petting ? 6f : 2.6f));
+        if (purr < 0.005f && !petting) purr = 0f;
+
+        // Редкие искорки-звёздочки, когда котику хорошо
+        if (t >= nextIdleSparkle) {
+            nextIdleSparkle = t + 2.2f + rnd.nextFloat() * 2.6f;
+            if (happy > 0.5f || dance > 0.4f || petting) {
+                spawnSparkles(1 + rnd.nextInt(2), null, null, 60f);
+            }
         }
     }
 
@@ -426,6 +471,34 @@ public final class CatView extends View {
             f.vy *= (1f - 1.2f * dt);
             f.r += 10f * dt;
             if (f.age >= f.life) puffs.remove(i);
+        }
+        for (int i = sparkles.size() - 1; i >= 0; i--) {
+            Sparkle s = sparkles.get(i);
+            s.age += dt;
+            s.x += (s.vx + (float) Math.sin(s.age * 6f + s.phase) * 10f) * dt;
+            s.y += s.vy * dt;
+            s.vy *= (1f - 1.1f * dt);
+            if (s.age >= s.life) sparkles.remove(i);
+        }
+    }
+
+    private void spawnSparkles(int count, Float x, Float y, float spread) {
+        int[] cols = {0xFFFFE7A8, 0xFFFFD1E0, 0xFFFFF4C2, 0xFFE9D5FF, 0xFFFFFFFF};
+        for (int i = 0; i < count; i++) {
+            if (sparkles.size() >= 28) break;
+            Sparkle s = new Sparkle();
+            s.x = x == null ? 130f + (rnd.nextFloat() * 2f - 1f) * spread
+                    : x + (rnd.nextFloat() * 2f - 1f) * spread * 0.5f;
+            s.y = y == null ? 86f + rnd.nextFloat() * 104f
+                    : y + (rnd.nextFloat() * 2f - 1f) * spread * 0.5f;
+            s.vx = rnd.nextFloat() * 32f - 16f;
+            s.vy = -(10f + rnd.nextFloat() * 24f);
+            s.size = 3.2f + rnd.nextFloat() * 3.6f;
+            s.phase = rnd.nextFloat() * (float) Math.PI * 2f;
+            s.age = 0f;
+            s.life = 0.55f + rnd.nextFloat() * 0.5f;
+            s.color = cols[rnd.nextInt(cols.length)];
+            sparkles.add(s);
         }
     }
 
@@ -859,20 +932,30 @@ public final class CatView extends View {
         boolean busy = jumpActive || flipActive || dragging;
         float blink = 1f;
         if (!busy && happy < 0.45f) {
-            float bp = (time - blinkStart) / 0.14f;
-            if (bp >= 0f && bp <= 1f) blink = Math.max(0f, 1f - (float) Math.sin(Math.PI * bp));
+            int blinkCount = blinkQueue > 0 ? 2 : 1;
+            for (int bi = 0; bi < blinkCount; bi++) {
+                float bp = (time - blinkStart - bi * 0.26f) / 0.14f;
+                if (bp >= 0f && bp <= 1f) {
+                    blink = Math.min(blink, Math.max(0f, 1f - (float) Math.sin(Math.PI * bp)));
+                }
+            }
         }
-        float earTwitch = 0f;
-        float tp = (time - twitchStart) / 0.24f;
+        float earTwitchL = 0f;
+        float tp = (time - twitchLStart) / 0.24f;
         if (tp >= 0f && tp <= 1f) {
-            earTwitch = 9f * (float) Math.sin(tp * Math.PI) * (float) Math.sin(tp * Math.PI * 3f);
+            earTwitchL = 10f * (float) Math.sin(tp * Math.PI) * (float) Math.sin(tp * Math.PI * 3f);
+        }
+        float earTwitchR = 0f;
+        tp = (time - twitchRStart) / 0.24f;
+        if (tp >= 0f && tp <= 1f) {
+            earTwitchR = 10f * (float) Math.sin(tp * Math.PI) * (float) Math.sin(tp * Math.PI * 3f);
         }
 
         float breath = (float) Math.sin(time * 2.2f);
         float squashX = 1f + 0.004f * breath;
         float squashY = 1f + 0.014f * breath;
         float headBob = 1.4f * (float) Math.sin(time * 2.2f - 0.5f);
-        float tilt = 0f;
+        float tilt = (float) Math.sin(time * 1.25f) * 0.9f * (1f - 0.5f * Math.min(1f, happy));
         float air = 0f;
 
         if (dangle > 0.01f) {
@@ -935,6 +1018,10 @@ public final class CatView extends View {
             pupilDy = (float) Math.cos(time * 0.53f) * 1.0f;
         }
 
+        float purrNow = Math.min(1f, purr);
+        float pawKnead = petting ? purrNow : 0f;
+        float whiskerSway = 1.2f * (float) Math.sin(time * 1.9f);
+
         canvas.save();
         canvas.translate(catX, catY);
         canvas.scale(scale, scale);
@@ -946,9 +1033,11 @@ public final class CatView extends View {
             canvas.translate(0f, -danceOffset);
         }
 
-        renderer.drawCat(canvas, pal, time, blink, happy, startle, tailAngle, earTwitch,
+        renderer.drawCat(canvas, pal, time, blink, happy, startle, tailAngle,
+                earTwitchL, 0f, -earTwitchR,
                 pupilDx, pupilDy, squashX, squashY, tilt, air, headBob, dangle,
-                !(dragging || flipActive || dangle > 0.05f));
+                !(dragging || flipActive || dangle > 0.05f),
+                headTilt, whiskerSway, pawKnead, purrNow);
 
         // Капелька пота у испуганного котика на весу
         if (dangle > 0.15f) {
@@ -986,6 +1075,28 @@ public final class CatView extends View {
             float pop = 0.65f + 0.35f * Math.min(1f, heart.age / 0.16f);
             float rot = (float) Math.sin(heart.age * 4.5f + heart.phase) * 14f;
             drawHeart(canvas, heart.x, heart.y, heart.size * pop, rot, heart.color, alpha);
+        }
+
+        // Искринки-звёздочки: мягкое сияние при радости, танце и приземлении
+        for (Sparkle sp : sparkles) {
+            float k = sp.age / sp.life;
+            float fade = Math.min(1f, sp.age / 0.10f) * (float) Math.pow(1f - k, 1.2f);
+            if (fade <= 0f) continue;
+            float twinkle = 0.55f + 0.45f * (float) Math.sin(sp.age * 9f + sp.phase);
+            float size = sp.size * (0.55f + 0.45f * twinkle);
+            int alpha = (int) (235f * fade * (0.55f + 0.45f * twinkle));
+            uiPaint.setStyle(Paint.Style.FILL);
+            uiPaint.setColor(Palettes.withAlpha(sp.color, (int) (alpha * 0.28f)));
+            fxRect.set(sp.x - size * 1.7f, sp.y - size * 1.7f, sp.x + size * 1.7f, sp.y + size * 1.7f);
+            canvas.drawOval(fxRect, uiPaint);
+            uiPaint.setColor(Palettes.withAlpha(sp.color, alpha));
+            fxPath.reset();
+            fxPath.moveTo(sp.x, sp.y - size);
+            fxPath.quadTo(sp.x + size * 0.18f, sp.y - size * 0.18f, sp.x + size, sp.y);
+            fxPath.quadTo(sp.x + size * 0.18f, sp.y + size * 0.18f, sp.x, sp.y + size);
+            fxPath.quadTo(sp.x - size * 0.18f, sp.y + size * 0.18f, sp.x - size, sp.y);
+            fxPath.quadTo(sp.x - size * 0.18f, sp.y - size * 0.18f, sp.x, sp.y - size);
+            canvas.drawPath(fxPath, uiPaint);
         }
 
         // Нотки, летящие вверх в такт музыке
